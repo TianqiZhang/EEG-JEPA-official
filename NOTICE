@@ -1,0 +1,9 @@
+EEG-JEPA uses the CBraMod tokenizer and encoder architecture as a controlled
+backbone and follows the CBraMod downstream fine-tuning protocol. Please cite
+CBraMod together with EEG-JEPA when using this code.
+
+N-MET target support, hierarchical latent prediction, EMA contextual targets,
+context consistency, and VCReg in this repository are part of EEG-JEPA.
+
+The CBraMod-derived portions retain their upstream MIT notice. The complete
+upstream license is available in the CBraMod repository.

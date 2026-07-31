@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the EEG-JEPA paper and CBraMod."
+title: "EEG-JEPA: Structured Latent Prediction for EEG Foundation Models"
+type: software
+authors:
+  - family-names: "Li"
+    given-names: "Jinhao"
+version: 0.1.0
+date-released: 2026-07-30
+url: "https://github.com/SWF-hao/EEG-JEPA-official"
+keywords:
+  - EEG
+  - foundation model
+  - latent prediction
+  - JEPA
+  - representation learning

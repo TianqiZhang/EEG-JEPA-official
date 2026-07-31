@@ -1,0 +1,25 @@
+{
+  "name": "eeg_jepa_stage2_multisource",
+  "policy": {
+    "sfreq": 200,
+    "window_seconds": 30,
+    "description": "Stage-2 mixture used to continue the Stage-1 fixed19 model."
+  },
+  "sources": [
+    {
+      "name": "tueg_fixed19",
+      "path": "${EEG_JEPA_DATA_ROOT}/pretraining/tueg_fixed19",
+      "weight": 0.75
+    },
+    {
+      "name": "tdbrain_fixed19",
+      "path": "${EEG_JEPA_DATA_ROOT}/pretraining/tdbrain_fixed19",
+      "weight": 0.15
+    },
+    {
+      "name": "hbn_fixed19",
+      "path": "${EEG_JEPA_DATA_ROOT}/pretraining/hbn_fixed19",
+      "weight": 0.10
+    }
+  ]
+}
