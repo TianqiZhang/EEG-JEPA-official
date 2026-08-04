@@ -9,6 +9,7 @@
 </p>
 
 <p align="center">
+  <a href="https://arxiv.org/abs/2608.00114"><img alt="arXiv" src="https://img.shields.io/badge/arXiv-2608.00114-b31b1b.svg"></a>
   <img alt="Python 3.10+" src="https://img.shields.io/badge/Python-3.10%2B-3776AB">
   <img alt="PyTorch 2.1+" src="https://img.shields.io/badge/PyTorch-2.1%2B-EE4C2C">
 </p>
@@ -60,8 +61,20 @@ python -m pytest -q
 
 ## Citation
 
-If this repository supports your work, please cite the EEG-JEPA paper and
-CBraMod. Citation metadata are provided in [`CITATION.cff`](CITATION.cff).
+If this repository supports your work, please cite our
+[paper](https://arxiv.org/abs/2608.00114):
+
+```bibtex
+@misc{li2026eegjepastructuredlatentprediction,
+      title={EEG-JEPA: Structured Latent Prediction for EEG Foundation Models},
+      author={Jinhao Li and Zhiyuan Ma and Xueqiao Han and Zhongye Xia and Xinche Zhang and Shanghong Xie and Yixuan Liu and Yongjian Li and Runmin Gan and Tianlin Huo and Sen Song},
+      year={2026},
+      eprint={2608.00114},
+      archivePrefix={arXiv},
+      primaryClass={eess.SP},
+      url={https://arxiv.org/abs/2608.00114}
+}
+```
 
 ## Acknowledgment
 
