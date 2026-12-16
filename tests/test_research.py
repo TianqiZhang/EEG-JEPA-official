@@ -232,3 +232,12 @@ def test_mi_event_boundaries(tmp_path):
     p.write_text(p.read_text().replace("2.001","2.003"))
     with pytest.raises(ValueError):
         list(events(p,14000))
+
+
+def test_derange():
+    from research.positional import derange
+    positions = torch.tensor([4,3,5,1,2,2,3,4,4])
+    a,b = derange(positions,7)
+    assert len(a)==7 and (a!=b).all()
+    assert torch.equal(a.sort().values,b.sort().values)
+    assert torch.equal(positions[a],positions[b])
