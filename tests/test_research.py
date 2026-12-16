@@ -273,3 +273,14 @@ def test_short_encoder_and_features(tmp_path):
     net = EEGJEPA().eval()
     torch.save({"context_encoder."+k:v for k,v in net.context_encoder.state_dict().items()},path)
     assert encode(x,path).shape==(2,200)
+
+
+def test_report_and_inventory(monkeypatch):
+    from research import follow_screen
+    digest = "a"*64
+    raw = f"complete\n1.00 verified 42 A\n{digest}  screen100/encoders/42-A.pt\n"
+    monkeypatch.setattr(follow_screen.subprocess,"check_output",lambda *a,**k:raw)
+    assert follow_screen.inventory("config")==({"42-A":digest},True)
+    row = {k:dict(curve={"16":50.},paired=[[47.,53.]]) for k in follow_screen.TASKS}
+    report = follow_screen.render({"42-A":row,"42-C":row},"测试")
+    assert "42-C" in report and "47.0" not in report and "[+0.00, +0.00]" in report
