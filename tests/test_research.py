@@ -362,3 +362,12 @@ def test_h4_quality():
     assert quality(x)=="flat"
     x[0,1]=np.nan
     assert quality(x)=="invalid"
+
+
+def test_screen_stats():
+    from research.screen_stats import summary
+    rows = [dict(step=i,reg=1,peak=2**30,grad=1,pred=.1,seconds=.5,D={"ratio":int(i>3000)})
+            for i in range(1,4001)]
+    assert summary(rows,"D",.05).endswith("| 1000 | 0.00 / 0.00 / 5.00 | 5.00")
+    with pytest.raises(ValueError):
+        summary(rows[1:],"A",0)
