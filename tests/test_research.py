@@ -275,12 +275,29 @@ def test_short_encoder_and_features(tmp_path):
     assert encode(x,path).shape==(2,200)
 
 
-def test_report_and_inventory(monkeypatch):
+def test_report_and_inventory(monkeypatch,tmp_path):
     from research import follow_screen
-    digest = "a"*64
-    raw = f"complete\n1.00 verified 42 A\n{digest}  screen100/encoders/42-A.pt\n"
-    monkeypatch.setattr(follow_screen.subprocess,"check_output",lambda *a,**k:raw)
-    assert follow_screen.inventory("config")==({"42-A":digest},True)
+    import hashlib,subprocess,sys
+    base=tmp_path/"screen100/encoders"
+    base.mkdir(parents=True)
+    (base/"42-A.pt").write_bytes(b"hello")
+    (base/"42-B.pt").write_bytes(b"world")
+    (tmp_path/"screen100.log").write_text("1.00 verified 42 A\n2.00 verified 42 B\ncomplete\n")
+    calls=[]
+    run=subprocess.check_output
+    def local(cmd,input,timeout):
+        calls.append(cmd)
+        return run([sys.executable,"-",*cmd[-1].split("python3 - ")[1].split()],
+                   cwd=tmp_path,input=input,timeout=timeout)
+    monkeypatch.setattr(follow_screen.subprocess,"check_output",local)
+    expected={k:hashlib.sha256((base/(k+".pt")).read_bytes()).hexdigest() for k in ("42-A","42-B")}
+    assert follow_screen.inventory("config",tmp_path)==(expected,True)
+    assert len(calls)==1 and (tmp_path/"42-B.pt").read_bytes()==b"world"
+    assert follow_screen.inventory("config",tmp_path)==(expected,True)
+    (tmp_path/"42-A.pt").write_bytes(b"changed")
+    with pytest.raises(ValueError):
+        follow_screen.inventory("config",tmp_path)
+    assert len(calls)==3
     row = {k:dict(curve={"16":50.},paired=[[47.,53.]]) for k in follow_screen.TASKS}
     report = follow_screen.render({"42-A":row,"42-C":row},"测试")
     assert "42-C" in report and "47.0" not in report and "[+0.00, +0.00]" in report

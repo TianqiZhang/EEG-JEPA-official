@@ -91,21 +91,56 @@ def render(data,status):
     return "\n".join(lines)+"\n"
 
 
-def inventory(conf):
-    cmd = ("cd "+BASE+" && tail -1 screen100.log && "
-           "grep -E ' verified [0-9]+ [ABCD]$' screen100.log || true; "
-           "if test -d screen100/encoders; then sha256sum screen100/encoders/*.pt; fi")
-    raw = subprocess.check_output(["ssh","-F",str(conf),"zhaohai_1",cmd],text=True,timeout=60)
-    lines = raw.splitlines()
-    verified,hashes = set(),{}
-    for line in lines:
-        m = re.fullmatch(r"[0-9.]+ verified (42|137|3072) ([ABCD])",line)
-        if m:
-            verified.add(m[1]+"-"+m[2])
-        m = re.fullmatch(r"([a-f0-9]{64})  screen100/encoders/([0-9]+-[ABCD])\.pt",line)
-        if m:
-            hashes[m[2]] = m[1]
-    return {k:hashes[k] for k in RUNS if k in verified and k in hashes},lines[:1]==["complete"]
+REMOTE = r"""
+import sys,hashlib,json,re
+from pathlib import Path
+known = set(sys.argv[1:])
+lines = Path("screen100.log").read_text().splitlines()
+verified = set()
+for line in lines:
+    m = re.fullmatch(r"[0-9.]+ verified (42|137|3072) ([ABCD])",line)
+    if m:
+        verified.add(m[1]+"-"+m[2])
+out = sys.stdout.buffer
+for key in sorted(verified):
+    buf = (Path("screen100/encoders")/(key+".pt")).read_bytes()
+    size = 0 if key in known else len(buf)
+    out.write((json.dumps([key,hashlib.sha256(buf).hexdigest(),size])+"\n").encode())
+    if size:
+        out.write(buf)
+out.write(json.dumps(lines[-1:]==["complete"]).encode())
+"""
+
+
+def inventory(conf,cache):
+    """One SSH session for verification and all missing endpoints. No SCP or retry."""
+    known = [k for k in RUNS if (cache/(k+".pt")).is_file()]
+    cmd = "cd "+BASE+" && python3 - "+" ".join(known)
+    raw = subprocess.check_output(["ssh","-o","ConnectionAttempts=1","-F",str(conf),
+                                   "zhaohai_1",cmd],input=REMOTE.encode(),timeout=600)
+    hashes = {}
+    i = 0
+    while raw[i:i+1]==b"[":
+        end = raw.index(b"\n",i)
+        key,digest,size = json.loads(raw[i:end])
+        i = end+1
+        if (key not in RUNS or key in hashes or not re.fullmatch("[0-9a-f]{64}",digest)
+                or type(size)!=int or size<0 or (size==0)!=(key in known) or i+size>len(raw)):
+            raise ValueError("invalid endpoint header")
+        model = cache/(key+".pt")
+        data = raw[i:i+size] if size else model.read_bytes()
+        i += size
+        if hashlib.sha256(data).hexdigest()!=digest:
+            raise ValueError("endpoint checksum")
+        if size:
+            temp = model.with_suffix(".part")
+            temp.write_bytes(data)
+            temp.replace(model)
+        hashes[key] = digest
+    done = json.loads(raw[i:])
+    if type(done)!=bool or not set(known)<=set(hashes) or (done and not hashes):
+        raise ValueError("inconsistent inventory")
+    return {k:hashes[k] for k in RUNS if k in hashes},done
 
 
 def main():
@@ -121,44 +156,39 @@ def main():
     cache.mkdir(exist_ok=True)
     report = Path(__file__).with_name("SCREEN_RESULTS.md")
     conf = root/"ssh.conf"
-    data = {}
+    snapshot = cache/"verified-snapshot.json"
     deadline = time.monotonic()+3600*args.hours
     while time.monotonic()<deadline:
-        try:
-            files,done = inventory(conf)
-            print(datetime.now(timezone.utc),list(files),done,flush=True)
-            for name,digest in files.items():
-                if name in data:
-                    continue
-                model = cache/(name+".pt")
-                if not model.exists():
-                    tmp = model.with_suffix(".part")
-                    subprocess.run(["scp","-F",str(conf),"zhaohai_1:"+BASE+"/screen100/encoders/"+model.name,
-                                    str(tmp)],check=True,timeout=300)
-                    if hashlib.sha256(tmp.read_bytes()).hexdigest()!=digest:
-                        raise ValueError("transfer hash")
-                    tmp.replace(model)
-                if hashlib.sha256(model.read_bytes()).hexdigest()!=digest:
-                    raise ValueError("changed endpoint")
-                scores_path = model.with_suffix(".json")
-                if not scores_path.exists():
-                    values = evaluate(root,model)
-                    temp = scores_path.with_suffix(".tmp")
-                    temp.write_text(json.dumps(values,allow_nan=False))
-                    temp.replace(scores_path)
-                data[name] = json.loads(scores_path.read_text())
-                temp = report.with_suffix(".tmp")
-                temp.write_text(render(data,"阶段性结果。"))
-                temp.replace(report)
-            if done and set(data)==set(files) and data:
-                temp = report.with_suffix(".tmp")
-                temp.write_text(render(data,"当前队列已完成。"))
-                temp.replace(report)
+        # Delay even on restart. Any connection failure stops this collector.
+        time.sleep(7200)
+        if time.monotonic()>=deadline:
+            break
+        files,done = inventory(conf,cache)
+        print(datetime.now(timezone.utc),list(files),done,flush=True)
+        state = json.dumps([files,done])
+        if snapshot.exists() and snapshot.read_text()==state and report.exists():
+            if done:
                 return
-        except (subprocess.TimeoutExpired,subprocess.CalledProcessError) as error:
-            print("connection issue",type(error).__name__,flush=True)
-        time.sleep(300)
-    raise TimeoutError("monitoring window ended")
+            continue
+        data = {}
+        for name in files:
+            model = cache/(name+".pt")
+            scores_path = model.with_suffix(".json")
+            if not scores_path.exists():
+                values = evaluate(root,model)
+                temp = scores_path.with_suffix(".tmp")
+                temp.write_text(json.dumps(values,allow_nan=False))
+                temp.replace(scores_path)
+            data[name] = json.loads(scores_path.read_text())
+        if data:
+            temp = snapshot.with_suffix(".tmp")
+            temp.write_text(state)
+            temp.replace(snapshot)
+            temp = report.with_suffix(".tmp")
+            temp.write_text(render(data,"当前队列已完成。" if done else "阶段性结果。"))
+            temp.replace(report)
+        if done:
+            return
 
 
 if __name__=="__main__":

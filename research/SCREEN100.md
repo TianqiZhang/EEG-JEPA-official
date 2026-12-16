@@ -19,3 +19,7 @@ python -u -m research.screen "$MANIFEST" "$REFERENCE" "$PRIVATE/screen100" >> "$
 ```
 
 以新版分析代码在训练机私有 screen100 目录运行 screen_stats.py，仅汇总 verified 的训练轨迹。开发评分在数据所在本机执行。follow_screen 的主程序使用本次私有 SSH 别名，异机复现可直接调用 evaluate(private_root, encoder_path) 和 render，保持 DEV 的切分、标签抽样和窗口顺序。权重和逐人结果留在私有目录。使用 `python -m research.screen_decision "$PRIVATE/screen-readouts"` 在完整任务覆盖与分数一致性检查后生成种子差异、标签抽样分位数和联合门槛。终点未收齐前仅作进度记录，不启用确认。
+
+## 低频收集 · 2026-12-16
+
+按研究者要求减少跳板连接。收集器启动后先等两小时，此后每轮结束再等两小时。单次 SSH 读取核验清单和所有新增学生权重，在本地重新验证全部 SHA256，再写汇总。网络或校验错误即退出，不自动重试。报告发布仅读取本地快照。训练机上的队列不依赖收集器。
