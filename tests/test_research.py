@@ -1,0 +1,110 @@
+import copy
+import math
+
+import numpy as np
+import pytest
+import torch
+from research.objectives import extra, moments, paired, supply
+from research.train import EEGJEPA, schedule, update
+
+
+def test_capacity_reference():
+    torch.manual_seed(10)
+    x, y = torch.randn(2, 35, 6, dtype=torch.double)
+    a, b = x.numpy(), y.numpy()
+    u, v = a-a.mean(0), b-b.mean(0)
+    s, t, c = u.T@u/35, v.T@v/35, u.T@v/35
+    eye = np.eye(6)
+    ridge = lambda m: m + .001*np.trace(m)/6*eye
+    k2 = np.linalg.solve(ridge(t), c.T @ np.linalg.solve(ridge(s), c))
+    ref = lambda m: np.linalg.slogdet(eye+9*m)[1]/(6*math.log(10))
+    loss, out = supply(x.requires_grad_(), y.requires_grad_())
+    assert out["transfer"] == pytest.approx(ref(k2))
+    assert out["exc_h"] == pytest.approx(ref(s/np.mean(a*a)))
+    assert out["active"]
+    loss.backward()
+    assert x.grad.norm() > 0 and y.grad is None
+    assert torch.autograd.gradcheck(lambda z: supply(z,y)[0], (x,), fast_mode=True)
+    order = torch.randperm(len(x))
+    rot = torch.linalg.qr(torch.randn(6,6,dtype=x.dtype)).Q
+    torch.testing.assert_close(loss, supply(3*x[order]@rot,y[order])[0])
+    assert abs(out["transfer"] - supply(x,y[order])[1]["transfer"]) > 1e-5
+    z = x.detach().clone().requires_grad_()
+    off, metrics = supply(z,z.detach())
+    assert not metrics["active"]
+    off.backward()
+    assert not z.grad.any()
+
+
+@pytest.mark.parametrize("n", [2, 10, 500])
+def test_degenerate(n):
+    torch.manual_seed(90)
+    x = torch.randn(n,5)
+    for h in (torch.ones_like(x), 1+1e-5*x, x[:,:1].expand_as(x), x):
+        loss, stats = supply(h,x)
+        assert torch.isfinite(loss) and np.isfinite(list(stats.values())).all()
+    if n == 500:
+        assert moments(x)[2] > .95
+
+
+def test_missing():
+    valid = torch.tensor([[1,0,0],[1,1,1]], dtype=torch.bool)
+    x = torch.randn(2,3,5)
+    x[~valid] = torch.nan
+    a, b = paired(x, x+1, valid, 7, 2)
+    torch.testing.assert_close(a+1,b)
+    assert (x[0,0] == a).all(1).any()
+    for arm in "CD":
+        assert torch.isfinite(extra(arm,x,x,valid,7)[0])
+        assert extra(arm,x,x,valid & False,7)[1]["skipped"]
+
+
+def test_upstream_parity():
+    torch.manual_seed(7)
+    a = EEGJEPA()
+    x = torch.randn(1,19,30,200)
+    i = torch.randperm(570)[None]
+    def run(model, arm, upstream):
+        opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], weight_decay=.05)
+        out = update(model,opt,x,i[:,:300],i[:,300:],schedule(1,20),arm,0,42,upstream=upstream)
+        assert all(p.grad is None for p in model.target_encoder.parameters())
+        return out
+    ref = copy.deepcopy(a)
+    expected = run(ref,"A",True)
+    for arm in "ACD":
+        model = copy.deepcopy(a)
+        assert run(model,arm,False) == expected
+        for p,q in zip(ref.parameters(),model.parameters()):
+            assert torch.equal(p,q)
+            if p.grad is not None:
+                assert torch.equal(p.grad,q.grad)
+
+
+def test_position_template():
+    from research.diagnose import spectrum, controls
+    v = torch.eye(10).repeat(8,1,1)
+    assert spectrum(v.flatten(0,1))["rank"] == pytest.approx(9.)
+    assert spectrum(v[:,3])["degenerate"]
+    x = torch.randn(2,19,30,200)
+    phase = dict(controls(x))["phase"]
+    magnitude = lambda a: torch.fft.rfft(a.flatten(2)).abs()
+    torch.testing.assert_close(magnitude(x), magnitude(phase), atol=1e-4, rtol=1e-4)
+
+
+def test_transfer():
+    from research.transfer import draw, interval, quotas, scores
+    y = np.tile([0,1],60)
+    people = np.arange(120)//10
+    fit = people < 8
+    assert set(draw(y,1,4)) <= set(draw(y,1,16))
+    assert scores(y[:,None],y,people,fit,64) is None
+    out = scores(y[:,None],y,people,fit)
+    assert (out["by_person"]==100).all()
+    with pytest.raises(ValueError):
+        scores(y[:,None],y,people,np.arange(120)<81)
+    assert (interval(np.ones((3,20,4)))["ci"]==1).all()
+    for mode in ("prior","uniform","permuted"):
+        groups = np.repeat(np.arange(3),15)
+        scale = quotas(groups,mode,7)
+        assert (np.bincount(scale)==15).all()
+        assert (groups==scale).sum()==dict(prior=27,uniform=15,permuted=9)[mode]

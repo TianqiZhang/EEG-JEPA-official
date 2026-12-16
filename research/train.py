@@ -1,0 +1,174 @@
+"""Single-device engineering runs on audited fixed19 arrays, no implicit test access."""
+import argparse
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import random
+import subprocess
+import sys
+import time
+
+import numpy as np
+import torch
+
+from masks.nmet import NMETTargetSupportCollator
+from models import EEGJEPA, compute_structured_latent_loss
+from models.eeg_jepa import indices_to_binary_mask
+from research.objectives import extra
+
+ROOT = Path(__file__).resolve().parents[1]
+PLAN = json.loads((ROOT/"research/plan.json").read_text())
+MASK = dict(npred=10, target_mask_ratio=PLAN["mask_ratio"],
+            nmet_base_primitive_probs=(.5,.25,.25), temporal_mask_scale=(.25,.6),
+            temporal_channel_scale=(.45,.9), channel_mask_scale=(.1,.35),
+            channel_time_scale=(.6,1.), full_channel_prob=.15,
+            topo_pair_prob=.1, full_topo_pair_prob=.05)
+
+
+def schedule(step, total):
+    p = step/total
+    warm = PLAN["lr_warmup_fraction"]
+    peak, end = PLAN["lr_peak"], PLAN["lr_end"]
+    lr = (peak*p/warm if p <= warm else
+          end + .5*(peak-end)*(1+math.cos(math.pi*(p-warm)/(1-warm))))
+    start, stop = PLAN["ema"]
+    return dict(lr=lr, ema=start+(stop-start)*(step-1)/max(total-1,1),
+                ctx=PLAN["context_weight"]*min(1,p/PLAN["context_warmup_fraction"]),
+                reg=min(1,p/PLAN["regularizer_warmup_fraction"]))
+
+
+def fingerprint(*xs):
+    h = hashlib.sha256()
+    for x in xs:
+        h.update(x.detach().cpu().contiguous().numpy().tobytes())
+    return h.hexdigest()
+
+
+def update(model, opt, x, ctx, tgt, cfg, arm, weight, seed, bf16=False,
+           calibration=False, upstream=False):
+    mask = indices_to_binary_mask(tgt, *x.shape[:3])
+    opt.param_groups[0]["lr"] = cfg["lr"]
+    opt.zero_grad(set_to_none=True)
+    torch.manual_seed(seed)
+    with torch.autocast(x.device.type, dtype=torch.bfloat16, enabled=bf16):
+        if upstream:
+            outputs = model(x, ctx, tgt, mask)
+        else:
+            outputs, h, _ = model(x, ctx, tgt, mask, research_features=True)
+    outputs = [[v.float() for v in group] for group in outputs]
+    torch.manual_seed(seed+1)
+    reg = cfg["reg"] if arm != "B" else 0.
+    vc = PLAN["predictor_vcreg"]
+    loss, pred, context, stats = compute_structured_latent_loss(
+        *outputs, ctx, tgt, 30, cfg["ctx"], lambda_var=reg*vc["variance"],
+        lambda_cov=reg*vc["covariance"], return_stats=True)
+    log = dict(pred=pred, context=context, vc=stats["l_reg"])
+    if calibration or weight:
+        valid = torch.ones_like(ctx, dtype=torch.bool)
+        norm = torch.autograd.grad(loss, h, retain_graph=True)[0].float().norm()
+        for name in ("C","D") if calibration else (arm,):
+            term, metrics = extra(name, h.float(), outputs[0][-1], valid, seed+2)
+            grad = torch.autograd.grad(term, h, retain_graph=True)[0].float().norm()
+            log[name] = dict(**metrics, term=term.item(), grad=grad.item(),
+                             ratio=(grad/norm).item())
+            if not calibration:
+                loss = loss + weight*cfg["reg"]*term
+    if not torch.isfinite(loss):
+        raise FloatingPointError("loss")
+    loss.backward()
+    grad = torch.nn.utils.clip_grad_norm_(model.parameters(), 1., error_if_nonfinite=True)
+    opt.step()
+    model.update_target_encoder(cfg["ema"])
+    return dict(**log, loss=loss.item(), grad=grad.item())
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("data", type=Path)
+    parser.add_argument("out", type=Path)
+    parser.add_argument("--arm", choices=list("ABCD"), default="A")
+    parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--batch", type=int, default=2)
+    parser.add_argument("--steps", type=int, default=20)
+    parser.add_argument("--until", type=int)
+    parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--calibrate", action="store_true")
+    parser.add_argument("--weight", type=float, default=0.)
+    parser.add_argument("--device", choices=["cpu","cuda"], default="cpu")
+    parser.add_argument("--bf16", action="store_true")
+    args = parser.parse_args()
+    os.umask(0o077)
+    out = args.out.resolve()
+    if out.is_relative_to(ROOT) or (args.calibrate and args.arm != "A"):
+        parser.error("use private output and calibrate on A only")
+    if args.weight < 0 or (args.weight and args.arm in "AB") or (args.bf16 and args.device != "cuda"):
+        parser.error("invalid weight or precision")
+    out.mkdir(exist_ok=args.resume)
+    data = np.load(args.data, mmap_mode="r")
+    if data.shape != (24,19,30,200) or data.dtype != np.float32 or not 1 <= args.batch <= 16:
+        parser.error("expected private 24-window pilot")
+    train = torch.tensor(data[:16])
+    cfg = dict(plan=PLAN, mask=MASK, train=fingerprint(train), torch=str(torch.__version__),
+               git=subprocess.check_output(["git","rev-parse","HEAD"], text=True).strip(),
+               **{k:v for k,v in vars(args).items() if k not in ("out","data","until","resume")})
+    seed = args.seed
+    torch.manual_seed(seed)
+    np.random.seed(seed)
+    random.seed(seed)
+    model = EEGJEPA().to(args.device).train()
+    opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], weight_decay=.05)
+    collate = NMETTargetSupportCollator(**MASK)
+    cursor = 0
+    if args.resume:
+        state = torch.load(out/"last.pt", map_location="cpu", weights_only=False)
+        if cfg != state["cfg"]:
+            raise ValueError("changed contract")
+        model.load_state_dict(state["model"])
+        opt.load_state_dict(state["optimizer"])
+        cursor = state["step"]
+        random.setstate(state["python"])
+        np.random.set_state(state["numpy"])
+        torch.set_rng_state(state["rng"])
+        if args.device == "cuda":
+            torch.cuda.set_rng_state(state["cuda"])
+        del state
+    else:
+        (out/"config.json").write_text(json.dumps(dict(cfg=cfg, argv=sys.argv,
+            init=fingerprint(*model.state_dict().values())), indent=2))
+        torch.save(model.state_dict(), out/"init.pt")
+    stop = args.until or args.steps
+    if not cursor < stop <= args.steps:
+        parser.error("invalid stop")
+    if args.device == "cuda":
+        torch.cuda.reset_peak_memory_stats()
+    with (out/"trace.jsonl").open("a") as f:
+        for step in range(cursor+1, stop+1):
+            t = time.perf_counter()
+            stream = seed*10**7 + step*10
+            ix = torch.randperm(len(train), generator=torch.Generator().manual_seed(stream))[:args.batch]
+            torch.manual_seed(stream+1)
+            x, c, y = collate(list(train[ix]))
+            io = time.perf_counter()-t
+            sched = schedule(step, args.steps)
+            log = update(model, opt, x.to(args.device)/100., c[0].to(args.device),
+                         y[0].to(args.device), sched, args.arm, args.weight, stream+2,
+                         args.bf16, args.calibrate)
+            if args.device == "cuda":
+                torch.cuda.synchronize()
+                log["peak"] = torch.cuda.max_memory_allocated()
+            row = dict(step=step, batch=fingerprint(ix,c[0],y[0]), samples=ix.tolist(),
+                       targets=y[0].numel(), **sched, **log, io=io, seconds=time.perf_counter()-t)
+            print(json.dumps(row, allow_nan=False), file=f, flush=True)
+            if step in (100,500,1000,2000,stop) or step % 2000 == 0:
+                torch.save(dict(model=model.state_dict(), optimizer=opt.state_dict(),
+                           cfg=cfg, step=step, python=random.getstate(), numpy=np.random.get_state(),
+                           rng=torch.get_rng_state(), cuda=torch.cuda.get_rng_state()
+                           if args.device=="cuda" else None), out/"next.pt")
+                (out/"next.pt").replace(out/"last.pt")
+                os.link(out/"last.pt", out/f"step-{step}.pt")
+
+
+if __name__ == "__main__":
+    main()
