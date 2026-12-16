@@ -100,7 +100,12 @@ def main():
     parser.add_argument("--device", choices=["cpu","cuda"], default="cpu")
     parser.add_argument("--bf16", action="store_true")
     parser.add_argument("--stage",choices=["pilot","benchmark","smoke","screen","repeat"],default="pilot")
+    parser.add_argument("--memory-fraction",type=float,default=None)
     args = parser.parse_args()
+    if args.memory_fraction is not None:
+        if args.device != "cuda" or not 0 < args.memory_fraction <= 1:
+            parser.error("invalid CUDA allocation cap")
+        torch.cuda.set_per_process_memory_fraction(args.memory_fraction)
     os.umask(0o077)
     out = args.out.resolve()
     if out.is_relative_to(ROOT) or (args.calibrate and args.arm != "A"):
@@ -150,9 +155,20 @@ def main():
         if args.device == "cuda":
             torch.cuda.set_rng_state(state["cuda"])
         del state
+        # Retain interrupted rows separately, then continue from the durable optimizer step.
+        trace = out/"trace.jsonl"
+        lines = trace.read_bytes().splitlines(keepends=True)
+        if len(lines)<cursor or any(json.loads(line)["step"]!=i for i,line in enumerate(lines[:cursor],1)):
+            raise ValueError("incomplete durable trace")
+        if len(lines)>cursor:
+            (out/f"interrupted-{time.time_ns()}.jsonl").write_bytes(b"".join(lines[cursor:]))
+            (out/"trace.tmp").write_bytes(b"".join(lines[:cursor]))
+            (out/"trace.tmp").replace(trace)
     else:
         (out/"config.json").write_text(json.dumps(dict(cfg=cfg, argv=sys.argv,
-            init=fingerprint(*model.state_dict().values())), indent=2))
+            init=fingerprint(*model.state_dict().values()), python=sys.version, numpy=np.__version__,
+            cuda=torch.version.cuda, device=torch.cuda.get_device_name() if args.device=="cuda" else "cpu",
+            visible=os.environ.get("CUDA_VISIBLE_DEVICES")), indent=2))
         torch.save(model.state_dict(), out/"init.pt")
     stop = args.until or args.steps
     if not cursor < stop <= args.steps:
