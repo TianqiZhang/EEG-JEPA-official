@@ -129,3 +129,31 @@ def test_pool(tmp_path):
     path.write_text(json.dumps(spec))
     with pytest.raises(ValueError,match="overlap"):
         Pool(path,0)
+
+
+def test_paired_eyes():
+    from research.eyes import score
+    fit = np.arange(25)<20
+    labels = np.tile([0.,1.],25)
+    scores = score(labels[:,None],fit)
+    assert set(scores)=={"4","16","all"}
+    assert scores["16"].shape==(20,5)
+    assert (scores["16"]==100).all()
+    shuffled = labels.copy()
+    shuffled[40:] = 1-shuffled[40:]
+    assert not score(shuffled[:,None],fit)["16"].any()
+
+
+def test_edf_groups(tmp_path):
+    from research.edf_pool import candidates, eligible
+    for i in range(100):
+        subject = f"{i:08}"
+        d = tmp_path/"000"/subject/"visit"/"01_tcp_ar"
+        d.mkdir(parents=True)
+        for k in range(2):
+            (d/f"{subject}_{k}.edf").touch()
+    paths = list(candidates(tmp_path))
+    assert paths and paths==list(candidates(tmp_path))
+    assert all(eligible(p.parts[-4]) for p in paths)
+    half = len(paths)//2
+    assert len(set(p.parts[-4] for p in paths[:half]))==half
