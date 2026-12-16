@@ -241,3 +241,12 @@ def test_derange():
     assert len(a)==7 and (a!=b).all()
     assert torch.equal(a.sort().values,b.sort().values)
     assert torch.equal(positions[a],positions[b])
+
+
+def test_screen_calibration():
+    from research.screen import calibrate
+    rows = [dict(C=dict(ratio=2.),D=dict(active=i>=200,ratio=3. if i>=200 else 0.)) for i in range(400)]
+    assert calibrate(rows[:200])["D"]["weight"] is None
+    w = calibrate(rows)
+    assert w["C"]["start"]==1 and w["D"]["start"]==201
+    assert w["D"]["weight"]==.05/3

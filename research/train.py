@@ -125,7 +125,7 @@ def main():
     parser.add_argument("--weight", type=float, default=0.)
     parser.add_argument("--device", choices=["cpu","cuda"], default="cpu")
     parser.add_argument("--bf16", action="store_true")
-    parser.add_argument("--stage",choices=["pilot","benchmark","smoke","screen","repeat"],default="pilot")
+    parser.add_argument("--stage",choices=["pilot","benchmark","smoke","screen","repeat","screen100"],default="pilot")
     parser.add_argument("--memory-fraction",type=float,default=None)
     parser.add_argument("--mask-workers", type=int, default=0)
     args = parser.parse_args()
@@ -150,13 +150,19 @@ def main():
     else:
         benchmark = args.stage == "benchmark"
         stage = "smoke" if benchmark else args.stage
-        run = next(r for r in PLAN["runs"] if r["name"]==stage)
+        if stage=="screen100":
+            run = dict(hours_target=100,steps=4000,seeds=[42,137,3072],
+                       arms="ABCD" if args.seed==42 else "ACD")
+        else:
+            run = next(r for r in PLAN["runs"] if r["name"]==stage)
         if (args.device!="cuda" or args.batch not in (64,128,256)
                 or args.seed not in run["seeds"] or args.arm not in run["arms"]
                 or (args.arm in "CD" and not args.weight)):
             parser.error("check GPU, batch, seed, intervention weight and stage")
         args.steps = 520 if benchmark else run["steps"]
         pool = Pool(args.data,run["hours_target"])
+        if stage=="screen100" and (args.batch!=128 or len(pool.data)!=12000 or len(pool.groups)!=718):
+            parser.error("screen100 requires the original 718 groups and batch 128")
         digest = pool.digest
     cfg = dict(plan=PLAN, mask=MASK, train=digest, torch=str(torch.__version__),
                git=subprocess.check_output(["git","rev-parse","HEAD"], text=True).strip(),
@@ -224,7 +230,8 @@ def main():
             sched = schedule(step, args.steps)
             log = update(model, opt, x.to(args.device)/100., c[0].to(args.device),
                          y[0].to(args.device), sched, args.arm, args.weight, stream+2,
-                         args.bf16, args.calibrate)
+                         args.bf16, args.calibrate and
+                         (args.stage!="screen100" or (step-1)%200<20))
             if args.device == "cuda":
                 torch.cuda.synchronize()
                 log["peak"] = torch.cuda.max_memory_allocated()
