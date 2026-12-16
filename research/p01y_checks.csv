@@ -1,0 +1,7 @@
+task,head,zero_columns,max_zero,degenerate,flips,max_error,max_bound
+sleep,M,0,0,0,0,0.000002352,0.000072382
+sleep,S,0,0,0,0,0.000000848,0.000023685
+sleep,J,0,0,0,NA,NA,NA
+eyes,M,0,0,0,0,0.000001655,0.000063551
+eyes,S,0,0,0,0,0.000000738,0.000028098
+eyes,J,0,0,0,NA,NA,NA

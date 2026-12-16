@@ -1,6 +1,6 @@
 # EEG-JEPA 表征研究 · 本地接手说明
 
-> **P01-Y v1 已锁定，待本地执行。** 按[执行协议](P01Y.md)先验旧五格，再做固定头覆盖分析。X1 维持停评，R07 封存。[本地评审](P01Y_REVIEW.md) · [云端审计](P01X_AUDIT.md) · [X2 结果](P01X_RESULTS.md)。下方为历史记录。
+> **[P01-Y 已完成，待云端复核](P01Y_RESULTS.md)**　睡眠固定 M 头合并收益增加 3.34 pp，通过开发门槛。末步同覆盖仍落后五频带。新来源未启动。[协议](P01Y.md) · [本地评审](P01Y_REVIEW.md) · [X2 结果](P01X_RESULTS.md)。下方为历史记录。
 
 2026-12-16 · 方案 v1 · **执行中，见 [研究进展](STATUS.md)**。这是本 fork 的独立研究计划，不代表上游作者结论。起始 [代码快照](https://github.com/TianqiZhang/EEG-JEPA-official/tree/925b1194d5abf1e95ca2a2e7416b5a5d268845df)。分支保留方案、实现和汇总结果。逐窗复跑需要私有数据、日志和模型。
 
