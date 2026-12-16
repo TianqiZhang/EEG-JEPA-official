@@ -17,7 +17,10 @@ class Pool:
             raise ValueError("expected audited fixed19 train split")
         path = manifest.parent/spec["array"]
         with path.open("rb") as f:
-            if hashlib.file_digest(f,"sha256").hexdigest()!=spec["sha256"]:
+            digest = hashlib.sha256()
+            for chunk in iter(lambda: f.read(8 << 20), b""):
+                digest.update(chunk)
+            if digest.hexdigest()!=spec["sha256"]:
                 raise ValueError("changed array")
         self.data = np.load(path,mmap_mode="r")
         if (self.data.shape != (len(spec["rows"]),19,30,200) or self.data.dtype!=np.float32
