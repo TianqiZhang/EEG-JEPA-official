@@ -182,3 +182,14 @@ def test_stability_gates():
         weights(rows[:19])
     with pytest.raises(ValueError):
         paired([],rows)
+
+
+def test_late_gradient():
+    from research.late_gradient import measure
+    torch.manual_seed(7)
+    h = torch.randn(4,30,6,requires_grad=True)
+    z = torch.randn_like(h,requires_grad=True)
+    metrics = measure(h,z,h.square().mean(),13)
+    assert metrics["D"]>0 and metrics["C"]>0
+    assert h.grad is None and z.grad is None
+    assert np.isfinite(list(metrics.values())).all()
