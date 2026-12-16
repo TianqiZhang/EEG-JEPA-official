@@ -101,7 +101,10 @@ def features(x):
 def encode(x,path):
     model = EEGJEPA().eval()
     state = torch.load(path,map_location="cpu",weights_only=False)
-    model.load_state_dict(state.get("model",state))
+    if state and all(k.startswith("context_encoder.") for k in state):
+        model.context_encoder.load_state_dict({k.split(".",1)[1]:v for k,v in state.items()})
+    else:
+        model.load_state_dict(state.get("model",state))
     return torch.cat([model.context_encoder(b.reshape(-1,19,30,200)/100)[-1].mean(1)
                       for b in torch.from_numpy(x).split(4)]).double().numpy()
 
