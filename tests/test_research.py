@@ -383,3 +383,12 @@ def test_signal_entropy_and_probe():
     assert entropy(wave)==pytest.approx(np.log((count[0]+1)/(count[1]+1)))
     x=np.arange(30,dtype=float)[:,None]
     assert probe(x,np.arange(30)%2==0,x)>.97
+
+
+def test_paired_r2():
+    from research.half_control import compare
+    y=np.random.default_rng(7).normal(size=(32,3))
+    a,b,d,lo,hi=compare(y,y,y+1,4)
+    assert a==pytest.approx(1) and b<1 and d==pytest.approx(a-b)
+    assert 0<lo<hi
+    assert compare(y,y,y,4)==pytest.approx((1,1,0,0,0))
