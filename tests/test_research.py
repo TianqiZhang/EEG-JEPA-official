@@ -410,3 +410,14 @@ def test_development_gate():
     del data["42-A"]
     with pytest.raises(ValueError):
         assess(data)
+
+
+def test_h4_offset_controls():
+    from research.h4_offsets import variants
+    x=np.random.default_rng(9).normal(size=(19,6000))+200
+    raw,dc,car,bp,combined=variants(x)
+    np.testing.assert_array_equal(raw,x)
+    np.testing.assert_allclose(dc.mean(1),0,atol=1e-10)
+    for a in [car,combined]:
+        np.testing.assert_allclose(a.mean(0),0,atol=1e-10)
+    assert np.abs(bp).max()<100
