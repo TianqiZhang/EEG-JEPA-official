@@ -371,3 +371,15 @@ def test_screen_stats():
     assert summary(rows,"D",.05).endswith("| 1000 | 0.00 / 0.00 / 5.00 | 5.00")
     with pytest.raises(ValueError):
         summary(rows[1:],"A",0)
+
+
+def test_signal_entropy_and_probe():
+    from research.signal_readout import entropy,probe
+    wave=np.random.default_rng(1).normal(size=400)
+    y=wave.reshape(-1,4).mean(1)
+    a=np.lib.stride_tricks.sliding_window_view(y,3)
+    count=[sum(max(abs(row[:m]-prev[:m]))<=.2*y.std() for i,row in enumerate(a)
+               for prev in a[:i]) for m in (2,3)]
+    assert entropy(wave)==pytest.approx(np.log((count[0]+1)/(count[1]+1)))
+    x=np.arange(30,dtype=float)[:,None]
+    assert probe(x,np.arange(30)%2==0,x)>.97
