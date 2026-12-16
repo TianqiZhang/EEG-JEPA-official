@@ -1,0 +1,166 @@
+{
+  "version": 1,
+  "status": "proposed_not_run",
+  "upstream_base": "925b1194d5abf1e95ca2a2e7416b5a5d268845df",
+  "unit": "one GPU per run",
+  "input": {
+    "channels": 19,
+    "hz": 200,
+    "seconds": 30,
+    "patch_samples": 200,
+    "unit": "uV",
+    "trainer_divisor": 100
+  },
+  "batch_per_device": 128,
+  "precision": "bf16_forward_fp32_stats_after_parity",
+  "lr_peak": 0.0002,
+  "lr_end": 0.00001,
+  "lr_warmup_fraction": 0.1,
+  "ema": [
+    0.996,
+    1
+  ],
+  "context_weight": 0.5,
+  "context_warmup_fraction": 0.2,
+  "regularizer_warmup_fraction": 0.1,
+  "depths": [
+    3,
+    6,
+    9,
+    12
+  ],
+  "mask_ratio": [
+    0.4,
+    0.55
+  ],
+  "predictor_vcreg": {
+    "variance": 0.001,
+    "covariance": 0.0001
+  },
+  "extra": {
+    "max_rows": 8192,
+    "initial_gradient_ratio": 0.05,
+    "weight": null,
+    "calibration_required": true
+  },
+  "arms": {
+    "A": "baseline",
+    "B": "no_predictor_vcreg",
+    "C": "baseline_plus_fused_vcreg",
+    "D": "baseline_plus_sadl_adaptation",
+    "E": "conditional_multilevel",
+    "F": "conditional_position_centered"
+  },
+  "runs": [
+    {
+      "name": "smoke",
+      "hours_target": 100,
+      "steps": 2000,
+      "arms": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "seeds": [
+        7
+      ]
+    },
+    {
+      "name": "screen",
+      "hours_target": 500,
+      "steps": 20000,
+      "arms": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "seeds": [
+        42
+      ]
+    },
+    {
+      "name": "repeat",
+      "hours_target": 500,
+      "steps": 20000,
+      "arms": [
+        "A",
+        "C",
+        "D"
+      ],
+      "seeds": [
+        137,
+        3072
+      ]
+    },
+    {
+      "name": "confirm_if_eligible",
+      "hours_target": 3000,
+      "steps": 80000,
+      "arms": [
+        "A",
+        "LOCKED_WINNER"
+      ],
+      "seeds": [
+        101,
+        202,
+        303
+      ]
+    },
+    {
+      "name": "H4_separate",
+      "hours_target": 500,
+      "steps": 20000,
+      "arms": [
+        "uniform",
+        "prior",
+        "permuted"
+      ],
+      "seeds": [
+        42,
+        137,
+        3072
+      ]
+    }
+  ],
+  "eval": {
+    "labels_per_class": [
+      4,
+      16,
+      64,
+      256,
+      "all"
+    ],
+    "primary": 16,
+    "label_draw_seeds": [
+      8100,
+      8101,
+      8102,
+      8103,
+      8104,
+      8105,
+      8106,
+      8107,
+      8108,
+      8109,
+      8110,
+      8111,
+      8112,
+      8113,
+      8114,
+      8115,
+      8116,
+      8117,
+      8118,
+      8119
+    ],
+    "bootstrap_repeats": 5000,
+    "bootstrap_seed": 9000,
+    "confirm_families": 2,
+    "confirm_ci_per_family": 0.975,
+    "minimum_gain_pp": 1,
+    "max_dev_drop_pp": 2,
+    "dev_cost_tiebreak_pp": 0.5
+  }
+}

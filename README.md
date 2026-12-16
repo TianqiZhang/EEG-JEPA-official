@@ -46,6 +46,12 @@ Required paths and GPU settings are supplied through environment variables.
 See [`docs/TRAINING.md`](docs/TRAINING.md) for commands and
 [`docs/DATA_FORMATS.md`](docs/DATA_FORMATS.md) for data layouts.
 
+## Fork research plan · 本地研究入口
+
+[Start here · EEG-JEPA 表征研究与实验交接](research/README.md) — [实验协议](research/PROTOCOL.md) · [配置草案](research/plan.json) · [报告模板](research/REPORT.md)
+
+Fork-only proposal for encoder diagnostics, SADL adaptation and multi-scale transfer. No training results are claimed. The upstream training defaults are unchanged.
+
 ## Documentation
 
 - [Training and fine-tuning](docs/TRAINING.md)
