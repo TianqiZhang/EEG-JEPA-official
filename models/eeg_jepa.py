@@ -375,6 +375,7 @@ class EEGJEPA(nn.Module):
         ctx_indices: torch.Tensor,
         tgt_indices: torch.Tensor,
         binary_mask: torch.Tensor,
+        *, research_features: bool = False,
     ) -> tuple:
         """
         x:            (bz, ch, patch_num, patch_size)
@@ -421,7 +422,10 @@ class EEGJEPA(nn.Module):
                 for h in tgt_normed
             ]  # list of n_levels (bz, N_ctx, d)
 
-        return ctx_preds, tgt_preds, h_ctx_list, h_tgt_list
+        outputs = (ctx_preds, tgt_preds, h_ctx_list, h_tgt_list)
+        if research_features:
+            return outputs, z_ctx, ctx_intermediates
+        return outputs
 
     @torch.no_grad()
     def update_target_encoder(self, momentum: float):
