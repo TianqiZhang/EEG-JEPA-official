@@ -392,3 +392,21 @@ def test_paired_r2():
     assert a==pytest.approx(1) and b<1 and d==pytest.approx(a-b)
     assert 0<lo<hi
     assert compare(y,y,y,4)==pytest.approx((1,1,0,0,0))
+
+
+def test_development_gate():
+    from research.screen_decision import assess
+    def fake(v):
+        return {t:{"paired":[[v]*n]*20,"curve":{"16":v}}
+                for t,n in dict(eyes=13,mi=12,erp=4,sleep=16,mi_pre=12,erp_pre=4).items()}
+    data={"42-A":fake(50),"42-C":fake(53)}
+    assert "已配对 1/3" in assess(data)
+    for s in ("137","3072"):
+        data[s+"-A"]=fake(50)
+        data[s+"-C"]=fake(50)
+    assert "达到数值门槛" in assess(data)
+    data["42-C"]["mi"]=fake(52)["mi"]
+    assert "未达到两族" in assess(data)
+    del data["42-A"]
+    with pytest.raises(ValueError):
+        assess(data)
