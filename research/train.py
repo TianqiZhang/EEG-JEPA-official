@@ -17,6 +17,7 @@ from masks.nmet import NMETTargetSupportCollator
 from models import EEGJEPA, compute_structured_latent_loss
 from models.eeg_jepa import indices_to_binary_mask
 from research.objectives import extra
+from research.pool import Pool
 
 ROOT = Path(__file__).resolve().parents[1]
 PLAN = json.loads((ROOT/"research/plan.json").read_text())
@@ -98,6 +99,7 @@ def main():
     parser.add_argument("--weight", type=float, default=0.)
     parser.add_argument("--device", choices=["cpu","cuda"], default="cpu")
     parser.add_argument("--bf16", action="store_true")
+    parser.add_argument("--stage",choices=["pilot","benchmark","smoke","screen","repeat"],default="pilot")
     args = parser.parse_args()
     os.umask(0o077)
     out = args.out.resolve()
@@ -106,11 +108,25 @@ def main():
     if args.weight < 0 or (args.weight and args.arm in "AB") or (args.bf16 and args.device != "cuda"):
         parser.error("invalid weight or precision")
     out.mkdir(exist_ok=args.resume)
-    data = np.load(args.data, mmap_mode="r")
-    if data.shape != (24,19,30,200) or data.dtype != np.float32 or not 1 <= args.batch <= 16:
-        parser.error("expected private 24-window pilot")
-    train = torch.tensor(data[:16])
-    cfg = dict(plan=PLAN, mask=MASK, train=fingerprint(train), torch=str(torch.__version__),
+    pool = None
+    if args.stage == "pilot":
+        data = np.load(args.data, mmap_mode="r")
+        if data.shape != (24,19,30,200) or data.dtype != np.float32 or not 1 <= args.batch <= 16:
+            parser.error("expected private 24-window pilot")
+        train = torch.tensor(data[:16])
+        digest = fingerprint(train)
+    else:
+        benchmark = args.stage == "benchmark"
+        stage = "smoke" if benchmark else args.stage
+        run = next(r for r in PLAN["runs"] if r["name"]==stage)
+        if (args.device!="cuda" or args.batch not in (64,128,256)
+                or args.seed not in run["seeds"] or args.arm not in run["arms"]
+                or (args.arm in "CD" and not args.weight)):
+            parser.error("check GPU, batch, seed, intervention weight and stage")
+        args.steps = 520 if benchmark else run["steps"]
+        pool = Pool(args.data,run["hours_target"])
+        digest = pool.digest
+    cfg = dict(plan=PLAN, mask=MASK, train=digest, torch=str(torch.__version__),
                git=subprocess.check_output(["git","rev-parse","HEAD"], text=True).strip(),
                **{k:v for k,v in vars(args).items() if k not in ("out","data","until","resume")})
     seed = args.seed
@@ -147,9 +163,13 @@ def main():
         for step in range(cursor+1, stop+1):
             t = time.perf_counter()
             stream = seed*10**7 + step*10
-            ix = torch.randperm(len(train), generator=torch.Generator().manual_seed(stream))[:args.batch]
+            if pool is None:
+                ix = torch.randperm(len(train), generator=torch.Generator().manual_seed(stream))[:args.batch]
+                windows = train[ix]
+            else:
+                ix, windows = pool.sample(stream,args.batch)
             torch.manual_seed(stream+1)
-            x, c, y = collate(list(train[ix]))
+            x, c, y = collate(list(windows))
             io = time.perf_counter()-t
             sched = schedule(step, args.steps)
             log = update(model, opt, x.to(args.device)/100., c[0].to(args.device),

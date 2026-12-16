@@ -108,3 +108,24 @@ def test_transfer():
         scale = quotas(groups,mode,7)
         assert (np.bincount(scale)==15).all()
         assert (groups==scale).sum()==dict(prior=27,uniform=15,permuted=9)[mode]
+
+
+def test_pool(tmp_path):
+    from research.pool import Pool
+    import hashlib
+    import json
+    data = tmp_path/"x.npy"
+    np.save(data,np.zeros((4,19,30,200),dtype="f4"))
+    spec = dict(split="train",format="fixed19-uV-200Hz-30s",audit_sha256="00"*32,
+                array=data.name,sha256=hashlib.sha256(data.read_bytes()).hexdigest(),
+                rows=[["a","r",0],["a","r",6000],["a","s",0],["b","t",0]])
+    path = tmp_path/"manifest.json"
+    path.write_text(json.dumps(spec))
+    pool = Pool(path,0)
+    ix,x = pool.sample(7,2)
+    assert torch.equal(pool.sample(7,2)[0],ix) and 3 in ix
+    assert x.shape==(2,19,30,200)
+    spec["rows"][1][2] = 5999
+    path.write_text(json.dumps(spec))
+    with pytest.raises(ValueError,match="overlap"):
+        Pool(path,0)
