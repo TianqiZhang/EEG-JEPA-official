@@ -295,3 +295,70 @@ def test_equal_width_pools():
     assert all(z.shape==(2,200) for z in result.values())
     assert torch.all(result["sides"]==3) and torch.all(result["time"]==2)
     assert "time" not in pools(x[:,:,:1])
+
+
+def test_matched_h4():
+    from research.h4 import matched, WIDTHS, MODES, support
+    for scale in range(3):
+        for a in range(30):
+            m = support(scale,a,np.random.default_rng(a+scale*30))
+            idx = np.flatnonzero(np.diff(np.r_[0,m,0]))
+            assert m[a] and m.sum()==13 and sorted(idx[1::2]-idx[::2])==list(WIDTHS[scale])
+    groups = np.repeat(np.arange(3),60)
+    source = [str(g)+"-"+str(i%2) for i,g in enumerate(groups)]
+    plans = list(matched(groups,source,[15]*180,range(180),42))
+    for mode in MODES:
+        assert np.array_equal(np.bincount([r[mode][0] for r in plans]),[60]*3)
+    for row in plans:
+        for scale,ctx,tgt in row.values():
+            assert len(tgt)==247 and len(set(ctx.tolist()+tgt.tolist()))==570
+            assert all((tgt==30*c+15).any() for c in range(19))
+            for other,_,t in row.values():
+                if scale==other:
+                    assert torch.equal(tgt,t)
+    with pytest.raises(ValueError):
+        list(matched(groups,source,[None]*180,range(180),42))
+    with pytest.raises(ValueError):
+        list(matched(groups,["one"]*180,[0]*180,range(180),42))
+
+
+def test_h4_model_step():
+    from research.h4 import matched,MODES
+    from research.train import update,schedule
+    torch.manual_seed(7)
+    groups=np.repeat(np.arange(3),60)
+    ids=[str(g)+"-"+str(i%2) for i,g in enumerate(groups)]
+    it=matched(groups,ids,[15]*180,range(180),42)
+    batch=[next(it),next(it)]
+    x=torch.randn(2,19,30,200)/10
+    model=EEGJEPA()
+    for mode in MODES:
+        student=copy.deepcopy(model)
+        opt=torch.optim.AdamW([p for p in student.parameters() if p.requires_grad],weight_decay=.05)
+        c,t=[torch.stack([r[mode][i] for r in batch]) for i in (1,2)]
+        log=update(student,opt,x,c,t,schedule(1,20),"A",0,7)
+        assert math.isfinite(log["loss"]) and log["grad"]>0
+
+
+def test_h4_bound():
+    from research.h4_inventory import bound,NAMES
+    segment = dict(status="ACCEPT",effective_channels=NAMES,output_start=2,output_stop=9002)
+    report = dict(binding=dict(plan=dict(source_signature=dict(kind="continuous"))),
+                  segments=[segment,segment,dict(segment,status="REJECT"),
+                            dict(segment,effective_channels=NAMES[:-1]),
+                            dict(segment,pre_record_exclusion_status="ACCEPT")])
+    assert bound(report)==2
+    report["binding"]["plan"]["source_signature"]["kind"]="epochs"
+    assert bound(report)==0
+
+
+def test_h4_quality():
+    from research.h4_quality import quality
+    x=np.tile(np.arange(6000,dtype="f4")%100,(19,1))
+    assert len(quality(x))==64
+    x[0,0]=-100
+    assert quality(x)=="peak"
+    x[0]=0
+    assert quality(x)=="flat"
+    x[0,1]=np.nan
+    assert quality(x)=="invalid"
