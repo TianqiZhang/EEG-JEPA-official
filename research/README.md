@@ -1,6 +1,6 @@
 # EEG-JEPA 表征研究 · 本地接手说明
 
-> **[P01-X 本地评审](P01X_REVIEW.md)已回传，待讨论锁版。** 建议优先复查 LEMON，独立 19 导睡眠来源待核。未运行新实验。[云端复核](P01_REVIEW.md) · [结果](P01_RESULTS.md) · [原协议](P01.md)。下方为历史记录。
+> **P01-X v1 已锁定，待本地执行**　按 [执行协议](P01X.md) 分别完成 X1（LEMON 单库复查）和 X2（旧库时长诊断），回传 P01X_RESULTS.md。见 [本地评审](P01X_REVIEW.md) 与 [P01 复核](P01_REVIEW.md)。不扩算，不开 R07。下方为历史记录。
 
 2026-12-16 · 方案 v1 · **执行中，见 [研究进展](STATUS.md)**。这是本 fork 的独立研究计划，不代表上游作者结论。起始 [代码快照](https://github.com/TianqiZhang/EEG-JEPA-official/tree/925b1194d5abf1e95ca2a2e7416b5a5d268845df)。分支保留方案、实现和汇总结果。逐窗复跑需要私有数据、日志和模型。
 
