@@ -1,6 +1,6 @@
 # EEG-JEPA 表征研究 · 本地接手说明
 
-> **[研究目标与 P01-Z 取舍](NORTH_STAR.md)** · 以跨任务标注效率衡量预训练价值。建议优先盘点事件任务，旧睡眠库只保留最小融合比较。待锁版，未新增评分。[本地评审](P01Z_REVIEW.md) · [云端审计](P01Y_AUDIT.md)。下方为历史记录。
+> **[North Star 本地评审与最小融合登记](NORTH_STAR_REVIEW.md)待云端锁版。** [事件任务准入表](ERP_ADMISSION.md)首选听觉 on003522，备选视觉 on007172。仅核元数据，未新增评分。[研究目标](NORTH_STAR.md) · [Y 结果](P01Y_RESULTS.md)。下方为历史记录。
 
 2026-12-16 · 方案 v1 · **执行中，见 [研究进展](STATUS.md)**。这是本 fork 的独立研究计划，不代表上游作者结论。起始 [代码快照](https://github.com/TianqiZhang/EEG-JEPA-official/tree/925b1194d5abf1e95ca2a2e7416b5a5d268845df)。分支保留方案、实现和汇总结果。逐窗复跑需要私有数据、日志和模型。
 
