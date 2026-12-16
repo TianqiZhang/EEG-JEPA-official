@@ -90,7 +90,7 @@ def extract(db,root,out):
 def features(x):
     yield "raw",x.reshape(len(x),-1)
     power = np.abs(np.fft.rfft(x))**2
-    f = np.fft.rfftfreq(6000,1/200)
+    f = np.fft.rfftfreq(x.shape[-1],1/200)
     bands = [np.log(power[:,:,(f>=a)&(f<b)].mean(-1)+1e-12)
              for a,b in [(1,4),(4,8),(8,13),(13,30),(30,45)]]
     cov = np.stack([np.cov(w)[np.triu_indices(19)] for w in x])
@@ -105,7 +105,7 @@ def encode(x,path):
         model.context_encoder.load_state_dict({k.split(".",1)[1]:v for k,v in state.items()})
     else:
         model.load_state_dict(state.get("model",state))
-    return torch.cat([model.context_encoder(b.reshape(-1,19,30,200)/100)[-1].mean(1)
+    return torch.cat([model.context_encoder(b.reshape(len(b),19,-1,200)/100)[-1].mean(1)
                       for b in torch.from_numpy(x).split(4)]).double().numpy()
 
 

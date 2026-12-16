@@ -209,3 +209,26 @@ def test_delayed_independent_optimizer():
         assert torch.equal(q,p)
         pointers.append(optimizer.state[q]["exp_avg"].data_ptr())
     assert len(set(pointers))==3
+
+
+def test_mixed_allowlist():
+    from research.mixed import select,NAMES
+    row = dict(path="/files/on004166/sub-x/eeg/run_task-WM_eeg.h5",count=30,
+               ids=list(range(19)),source_sha256="a"*64)
+    vocab = dict(enumerate(NAMES))
+    assert select(row,vocab)[2]==list(range(19))
+    assert select(dict(row,count=29),vocab) is None
+    assert select(dict(row,path=row['path'].replace("on004166","on004602")),vocab) is None
+    assert select(dict(row,ids=row['ids'][:-1]),vocab) is None
+
+
+def test_mi_event_boundaries(tmp_path):
+    from research.imagery import events
+    p = tmp_path/"cue.tsv"
+    p.write_text("onset\tduration\ttrial_type\tvalue\tsample\n2.001\t4\tleft_hand\t1\t2001\n"
+                 "10\t4\tright_hand\t2\t10000\n")
+    assert list(events(p,14000))==[(2001,0),(10000,1)]
+    assert list(events(p,13999))==[(2001,0)]
+    p.write_text(p.read_text().replace("2.001","2.003"))
+    with pytest.raises(ValueError):
+        list(events(p,14000))
