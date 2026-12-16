@@ -171,3 +171,14 @@ def test_mask_prefetch_cursor():
         assert index==step and torch.equal(ctx,c[0]) and torch.equal(tgt,y[0])
     with pytest.raises(StopIteration):
         next(masks)
+
+
+def test_stability_gates():
+    from research.smoke import weights,paired
+    rows = [{"C":{"ratio":2.},"D":{"ratio":0.}}]*20
+    w = weights(rows)
+    assert w["C"]["weight"]==.025 and w["D"]["weight"] is None
+    with pytest.raises(ValueError):
+        weights(rows[:19])
+    with pytest.raises(ValueError):
+        paired([],rows)
