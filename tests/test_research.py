@@ -193,3 +193,19 @@ def test_late_gradient():
     assert metrics["D"]>0 and metrics["C"]>0
     assert h.grad is None and z.grad is None
     assert np.isfinite(list(metrics.values())).all()
+
+
+def test_delayed_independent_optimizer():
+    from research.delayed import branches
+    model = EEGJEPA()
+    opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad])
+    p = opt.param_groups[0]["params"][0]
+    p.grad = torch.ones_like(p)
+    opt.step()
+    arms = branches(dict(model=model.state_dict(),optimizer=opt.state_dict()),"cpu")
+    pointers = []
+    for net,optimizer in arms.values():
+        q = optimizer.param_groups[0]["params"][0]
+        assert torch.equal(q,p)
+        pointers.append(optimizer.state[q]["exp_avg"].data_ptr())
+    assert len(set(pointers))==3
