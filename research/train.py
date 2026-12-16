@@ -28,6 +28,32 @@ MASK = dict(npred=10, target_mask_ratio=PLAN["mask_ratio"],
             topo_pair_prob=.1, full_topo_pair_prob=.05)
 
 
+class StepMasks(torch.utils.data.Dataset):
+    """The fixed19 collator depends on shape and validity, never on EEG values."""
+    def __init__(self, seed, batch, start, stop):
+        self.seed, self.batch, self.start, self.stop = seed, batch, start, stop
+        self.collate = NMETTargetSupportCollator(**MASK)
+
+    def __len__(self):
+        return self.stop-self.start
+
+    def __getitem__(self,index):
+        step = self.start+index+1
+        torch.random.default_generator.manual_seed(self.seed*10**7+step*10+1)
+        _, c, y = self.collate([torch.zeros(1)]*self.batch)
+        return step,c[0],y[0]
+
+
+def mask_stream(seed,batch,cursor,stop,workers):
+    if not workers:
+        return None
+    loader = torch.utils.data.DataLoader(
+        StepMasks(seed,batch,cursor,stop), batch_size=None, num_workers=workers,
+        generator=torch.Generator().manual_seed(seed), multiprocessing_context="spawn",
+        prefetch_factor=2)
+    return iter(loader)
+
+
 def schedule(step, total):
     p = step/total
     warm = PLAN["lr_warmup_fraction"]
@@ -101,6 +127,7 @@ def main():
     parser.add_argument("--bf16", action="store_true")
     parser.add_argument("--stage",choices=["pilot","benchmark","smoke","screen","repeat"],default="pilot")
     parser.add_argument("--memory-fraction",type=float,default=None)
+    parser.add_argument("--mask-workers", type=int, default=0)
     args = parser.parse_args()
     if args.memory_fraction is not None:
         if args.device != "cuda" or not 0 < args.memory_fraction <= 1:
@@ -175,6 +202,7 @@ def main():
         parser.error("invalid stop")
     if args.device == "cuda":
         torch.cuda.reset_peak_memory_stats()
+    masks = mask_stream(seed,args.batch,cursor,stop,args.mask_workers)
     with (out/"trace.jsonl").open("a") as f:
         for step in range(cursor+1, stop+1):
             t = time.perf_counter()
@@ -184,8 +212,14 @@ def main():
                 windows = train[ix]
             else:
                 ix, windows = pool.sample(stream,args.batch)
-            torch.manual_seed(stream+1)
-            x, c, y = collate(list(windows))
+            if masks is None:
+                torch.manual_seed(stream+1)
+                x, c, y = collate(list(windows))
+            else:
+                fetched, ctx, tgt = next(masks)
+                if fetched != step:
+                    raise RuntimeError("mask prefetch cursor")
+                x,c,y = windows,[ctx],[tgt]
             io = time.perf_counter()-t
             sched = schedule(step, args.steps)
             log = update(model, opt, x.to(args.device)/100., c[0].to(args.device),

@@ -157,3 +157,17 @@ def test_edf_groups(tmp_path):
     assert all(eligible(p.parts[-4]) for p in paths)
     half = len(paths)//2
     assert len(set(p.parts[-4] for p in paths[:half]))==half
+
+
+def test_mask_prefetch_cursor():
+    from research.train import MASK, NMETTargetSupportCollator, mask_stream
+    collate = NMETTargetSupportCollator(**MASK)
+    for step in (11,12):
+        torch.manual_seed(7*10**7+step*10+1)
+        _,c,y = collate([torch.zeros(19,30,200)]*2)
+        if step==11:
+            masks = mask_stream(7,2,10,12,2)
+        index,ctx,tgt = next(masks)
+        assert index==step and torch.equal(ctx,c[0]) and torch.equal(tgt,y[0])
+    with pytest.raises(StopIteration):
+        next(masks)

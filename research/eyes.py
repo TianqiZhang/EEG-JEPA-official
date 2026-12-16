@@ -143,16 +143,22 @@ def main():
         x = data["x"].reshape(-1,19,6000)
         fit = data["fit"]
         print("fit/test",fit.sum(),(~fit).sum(),flush=True)
-        ref = None
+        ref = baseline = None
         for i,path in enumerate(args.models):
             result = score(encode(x,path),fit)
             if ref is None:
                 ref = result["16"]
+            if i==1:
+                baseline = result["16"]
             diff = interval((result["16"]-ref)[None],.95)
-            print(i,{k:float(v.mean()) for k,v in result.items()},diff["ci"],flush=True)
+            print(i,{k:float(v.mean()) for k,v in result.items()},"vs init",diff["ci"],
+                  "vs A",interval((result["16"]-baseline)[None],.95)["ci"]
+                  if baseline is not None else None,flush=True)
         for name,z in features(x):
             result = score(z,fit)
-            print(name,{k:float(v.mean()) for k,v in result.items()},flush=True)
+            print(name,{k:float(v.mean()) for k,v in result.items()},"vs A",
+                  interval((result["16"]-baseline)[None],.95)["ci"]
+                  if baseline is not None else None,flush=True)
 
 
 if __name__=="__main__":
