@@ -284,3 +284,14 @@ def test_report_and_inventory(monkeypatch):
     row = {k:dict(curve={"16":50.},paired=[[47.,53.]]) for k in follow_screen.TASKS}
     report = follow_screen.render({"42-A":row,"42-C":row},"测试")
     assert "42-C" in report and "47.0" not in report and "[+0.00, +0.00]" in report
+
+
+def test_equal_width_pools():
+    from research.readout import pools
+    x = torch.zeros(2,19,4,200)
+    x[:,:16:2] += 3
+    x[:,:,2:] += 2
+    result = pools(x)
+    assert all(z.shape==(2,200) for z in result.values())
+    assert torch.all(result["sides"]==3) and torch.all(result["time"]==2)
+    assert "time" not in pools(x[:,:,:1])
