@@ -1,0 +1,3 @@
+fold,people,events,complete,clock,any_window,both,paired,open_coverage,open_peak,open_flat,open_nonfinite,open_duplicate,open_pass,early_open,late_open,closed_coverage,closed_peak,closed_flat,closed_nonfinite,closed_duplicate,closed_pass,early_closed,late_closed
+fit,143,142,138,134,111,51,47,36,870,0,0,0,166,11,11,33,533,0,0,0,506,11,14
+test,72,72,69,66,54,18,16,15,452,0,0,0,61,8,1,10,269,0,0,0,249,2,5
