@@ -250,3 +250,26 @@ def test_screen_calibration():
     w = calibrate(rows)
     assert w["C"]["start"]==1 and w["D"]["start"]==201
     assert w["D"]["weight"]==.05/3
+
+
+def test_event_clocks():
+    from research.scales import candidates,names
+    stages = [dict(offset="0",onset=str(30*i),duration="30",stage=label)
+              for i,label in enumerate(["REM","N1","N2"])]
+    assert candidates("sleep",stages,90*256)==[[60*256],[0]]
+    stages[1]["offset"]="1"
+    assert candidates("sleep",stages,90*256)==[[],[]]
+    rows = [dict(trial_type=k,value=v,sample=str(i),onset=str(i/1000))
+            for k,v,i in [("Target","2",2000),("NonTarget","1",2010),("NonTarget","1",5000)]]
+    assert candidates("erp",rows,6000)==[[2000],[5000]]
+    assert names(["Fp1-M2","T4-M1","T5-M2"])==["FP1","T8","P7"]
+
+
+def test_short_encoder_and_features(tmp_path):
+    from research.eyes import encode,features
+    x = np.random.default_rng(0).normal(size=(2,19,200)).astype("f4")
+    assert np.isfinite(dict(features(x))["bands_cov"]).all()
+    path = tmp_path/"enc.pt"
+    net = EEGJEPA().eval()
+    torch.save({"context_encoder."+k:v for k,v in net.context_encoder.state_dict().items()},path)
+    assert encode(x,path).shape==(2,200)

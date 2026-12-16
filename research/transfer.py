@@ -45,7 +45,8 @@ def scores(features, labels, people, fit, count=16):
     if not complete:
         raise ValueError("no complete subject")
     rows = []
-    for seed in EVAL["label_draw_seeds"]:
+    seeds = EVAL["label_draw_seeds"]
+    for seed in seeds[:1] if count=="all" else seeds:
         idx = draw(y[fit],seed,count)
         if idx is None:
             return None
@@ -54,7 +55,8 @@ def scores(features, labels, people, fit, count=16):
         correct = 100.*(truth==pred)
         rows.append([np.mean([correct[g & (truth==c)].mean() for c in range(len(classes))])
                      for g in complete+[np.ones(len(truth),bool)]])
-    values = np.asarray(rows)
+    # The all-label fit is invariant to permutation of training rows.
+    values = np.asarray(rows*len(seeds) if count=="all" else rows)
     return dict(by_person=values[:,:-1],pool=values[:,-1],missing=len(groups)-len(complete))
 
 
