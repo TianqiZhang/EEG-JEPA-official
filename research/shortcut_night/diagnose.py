@@ -100,6 +100,10 @@ def evaluate(net,X,data,mode,nn=None):
                 store(acc,stats(predict(net,z,c,t),y,u,p),k+'_')
             store(acc,stats(p,y,u,p),'true_')
             continue
+        if mode=='matched':
+            from matched import compare
+            compare(acc,net,x,c,t,p,y,index)
+            continue
         if mode.startswith('geo'):
             from geometry import geometry
             geometry(acc,net,x,c,t,p,y,index,int(mode[-1]))

@@ -74,7 +74,14 @@ def location(a,b):
     order = np.random.default_rng(20261217).permutation(len(y))
     labels = torch.cat([y,y[order]],1)
     at = a.transpose(1,2)
-    w = torch.linalg.solve(at@a+torch.eye(a.shape[-1],device=a.device),at@(labels-labels.mean(0)))
+    gram = at@a+torch.eye(a.shape[-1],device=a.device)
+    rhs = at@(labels-labels.mean(0))
+    if a.device.type=='cpu':
+        # SPD ridge system. Avoid the threaded LU path on the compute host.
+        w = torch.cholesky_solve(rhs,torch.linalg.cholesky(gram))
+        torch.testing.assert_close(gram@w,rhs,atol=1e-7,rtol=1e-7)
+    else:
+        w = torch.linalg.solve(gram,rhs)
     scores = b@w+labels.mean(0)
     result = {}
     for i,kind in enumerate(('channel','time','shuffle_c','shuffle_t')):

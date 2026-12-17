@@ -12,6 +12,12 @@ DIFF = {'R-A':{'R':1,'A':-1},'G-Q':{'G':1,'Q':-1},'RG-RQ':{'RG':1,'RQ':-1},
         'A-init':{'A':1,'init':-1},'B-A':{'B':1,'A':-1},
         'Fixed-A':{'Fixed':1,'A':-1},'Fixed-RMS':{'Fixed':1,'RMS':-1}}
 
+# Explicit matched continuation. Keep legacy-A contrasts visibly separate.
+for _arm in ['R','G','Q','RG','RQ','RMS','Fixed']:
+    DIFF[_arm+'-Ahost'] = {_arm:1,'Ahost':-1}
+DIFF['Ahost-A'] = {'Ahost':1,'A':-1}
+DIFF['Ahost-init'] = {'Ahost':1,'init':-1}
+
 def mean(a,axis):
     with warnings.catch_warnings():
         warnings.simplefilter('ignore',RuntimeWarning)
@@ -115,10 +121,14 @@ def aggregate(z,who):
     return {k:(y[:,i].T,int(valid[i].sum()),int(np.isfinite(values[i]).all(-1).sum())) for i,k in enumerate(keys)}
 
 def panels(root,folder):
-    for path in sorted((root/folder).glob('*.npz')):
-        if path.with_suffix('.json').exists() and not path.name.endswith('.part.npz'):
-            seed,arm,step = path.stem.split('-')
-            yield int(seed),arm,int(step),path
+    paths = {}
+    for directory in [root/folder,root/'backup'/folder]+([root/'probe_cpu'] if folder=='probe' else []):
+        for path in sorted(directory.glob('*.npz')):
+            if path.with_suffix('.json').exists() and not path.name.endswith('.part.npz'):
+                paths[path.stem] = path
+    for stem,path in sorted(paths.items()):
+        seed,arm,step = stem.split('-')
+        yield int(seed),arm,int(step),path
 
 def diagnostics(root,out,task,mode):
     folder = mode if task=='train' else task+'-'+mode
@@ -160,8 +170,8 @@ def diagnostics(root,out,task,mode):
     save(out,folder,rows)
     save(out,folder+'_paired',contrasts)
 
-def probes(root,out,task):
-    folder = 'probe' if task=='train' else task+'-probe'
+def probes(root,out,task,mode='probe'):
+    folder = mode if task=='train' else task+'-'+mode
     data,rows = {},[]
     for seed,arm,step,p in panels(root,folder):
         z = read(p)
@@ -213,7 +223,7 @@ def transfer(root,out):
                         z = np.stack([sum(w*get(a,t,h,k)[s] for a,w in terms.items()) for s in seeds])
                         comparisons.append(dict(task=task,step=t,head=h,budget=k,comparison=name,**interval(z,seeds)))
                     if h=='H12':
-                        for a in ['A','R','Q','G','RG','RQ','RMS','Fixed','init','B']:
+                        for a in ['A','R','Q','G','RG','RQ','RMS','Fixed','init','B','Ahost']:
                             bank = get(a,t,h,k)
                             seeds = sorted(bank)
                             if not seeds or (len(seeds)<3 and a!='B'):
@@ -227,9 +237,10 @@ def transfer(root,out):
 def main(root,out):
     out.mkdir(exist_ok=True)
     for task in ['train','eyes','sleep']:
-        for mode in ['main','geo1','geo2','spectral','boundary']:
+        for mode in ['main','geo1','geo2','spectral','boundary','matched']:
             diagnostics(root,out,task,mode)
         probes(root,out,task)
+    probes(root,out,"train","disjoint")
     transfer(root,out)
 
 if __name__=='__main__':

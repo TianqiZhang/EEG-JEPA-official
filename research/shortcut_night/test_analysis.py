@@ -28,6 +28,23 @@ class Analysis(unittest.TestCase):
         self.assertEqual(interval(a,[42],b)['mean'],2.)
         self.assertTrue(np.isnan(interval(a,[42],b*0)['mean']))
 
+    def test_disjoint(self):
+        from disjoint import split_indices
+        who = np.repeat(np.arange(60)[:,None],570,1)
+        a,b = split_indices(who)
+        self.assertFalse(set(a.ravel())&set(b.ravel()))
+        self.assertEqual(a.shape,(30,570))
+
+    def test_matched(self):
+        from matched import sets
+        c = np.array([np.delete(np.arange(570),np.arange(i,570,6)) for i in range(3)])
+        v,k = sets(c,'union',5)
+        self.assertTrue((v[0].sum(1)<=k).all())
+        self.assertFalse((v[0]&v[1:4]).any())
+        for j in range(19):
+            counts = (v & (c//30==j)).sum(-1)
+            self.assertTrue((counts==counts[0]).all())
+
     def test_boundary(self):
         m = torch.tensor([False,True,True,True,False])[None,None,:,None]
         w,edge = mask_ramp(m,20)
