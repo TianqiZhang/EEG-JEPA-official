@@ -1,0 +1,4 @@
+mapping,unit,queries,eligible,assignments,unique,reuse,max_reuses,distinct_three
+other,window,1024,1024,3072,2533,0.17545573,5,1.0
+far,window,1024,964,2892,2410,0.16666667,6,0.9253112
+nn,mask_window,4096,4096,12288,5128,0.58268229,18,1.0

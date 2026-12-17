@@ -68,8 +68,8 @@ def forest(root):
         ax.axvline(0,color='#51687a',lw=.8)
         ax.grid(axis='x',alpha=.15)
         ax.set_title(title)
-    axes[0,0].legend(frameon=False,ncol=2,fontsize=8)
-    fig.suptitle('A denotes historical A at 1000 and paired Ahost at 4000. Fixed uses a fresh paired Anew.',fontsize=11)
+    fig.legend(*axes[0,0].get_legend_handles_labels(),loc='outside upper center',frameon=False,ncol=2,fontsize=9,
+               title='A denotes historical A at 1000 and paired Ahost at 4000. Fixed uses a fresh paired Anew.')
     fig.supxlabel('Paired BA change (percentage points), 16 labels per class, participant bootstrap 95% intervals',fontsize=10)
     fig.savefig(root/'transfer.png',dpi=170)
     plt.close(fig)
