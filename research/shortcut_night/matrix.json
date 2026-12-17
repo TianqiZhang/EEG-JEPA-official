@@ -1,0 +1,17 @@
+{
+ "head":"dec9293","history":"bfa46c8b41c11ef3f40a7116be6b4987d3da18c0",
+ "start":"2026-12-17T23:49:00+08:00","deadline":"2026-12-18T07:49:00+08:00",
+ "seeds":[42,137,3072],"steps":[0,100,500,1000,2000,4000],
+ "arms":["A","R","Q","G","RQ","RG"],"extension":["RMS"],
+ "contrasts":["R-A","G-Q","RG-RQ","RG-A","interaction","RMS-A"],
+ "masks":4,"reference":512,"score":1024,"pilot":[128,2],"donor_repeats":3,
+ "rng":20261217,"bootstrap":[9000,2000],"layers":[3,6,9,12],
+ "tasks":{"eyes":"mean","mi":"mean","sleep":"mean","words":"flat"},
+ "budgets":[4,16,64,"all"],"primary":16,
+ "E0":"A all, B42","E1":"A all, B42, paired interventions 1k/4k",
+ "E2":"same panel, templates, hidden, location, health",
+ "E3":"42 endpoint then endpoints then midpoints and interventions",
+ "E4":"A endpoints, B42 and new endpoints if time",
+ "E5":"1000 then 4000; pair before extending; RMS after core",
+ "E6":"init, A, all paired 1000/4000, four DEV tasks, fixed heads first"
+}
