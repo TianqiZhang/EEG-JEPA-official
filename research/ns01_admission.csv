@@ -1,0 +1,9 @@
+task,fold,label,records,people,selected,windows,raw_peak,peak,passed
+auditory,fit,0,92,57,27,2268,1300,1300,968
+auditory,fit,1,92,57,27,2939,1684,1684,1255
+auditory,test,0,59,28,17,1448,762,762,686
+auditory,test,1,59,28,17,1902,998,998,904
+words,fit,0,65,65,42,1746,766,694,1052
+words,fit,1,65,65,42,1317,456,411,906
+words,test,0,34,34,26,912,289,266,646
+words,test,1,34,34,26,693,190,167,526
