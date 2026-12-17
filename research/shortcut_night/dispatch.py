@@ -37,13 +37,19 @@ if __name__=='__main__':
         deadline -= 2400
     elif mode=='fixed':
         for seed in seeds:
-            if not Path(f'{seed}-Fixed/done-4000.json').exists():
-                items.append((str(seed),['fixed.py',str(seed)]))
+            for arm in ('Anew','Fixed'):
+                if not Path(f'standby/{seed}-{arm}/done.json').exists():
+                    items.append((f'{seed}-{arm}',['supplemental.py',str(seed),arm]))
         deadline -= 2400
     else:
         for name in mode.split(','):
             keys = [k for k in sys.argv[3:] if not Path(f'{name}/{k}.json').exists()]
             for i in range(0,len(keys),3):
                 batch = keys[i:i+3]
-                items.append((f'{name}-{batch[0]}',['standby.py',name,*batch]))
+                cmd = ['boundary.py','--portable'] if name=='boundary' else ['standby.py',name]
+                if name=='triple':
+                    cmd = ['triple_host.py']
+                if name=='aligned':
+                    cmd = ['aligned.py']
+                items.append((f'{name}-{batch[0]}',cmd+batch))
     drive(items,deadline,devices,Path('logs'))

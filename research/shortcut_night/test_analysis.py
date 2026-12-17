@@ -54,5 +54,32 @@ class Analysis(unittest.TestCase):
         self.assertEqual(float(w[0,0,0].max()),0.)
         self.assertEqual(float(w[0,0,1,20]),1.)
 
+
+class Coverage(unittest.TestCase):
+    def test_coordinates(self):
+        from aligned import coordinates
+        add = torch.ones(1,1,3,4)
+        residual = torch.arange(12.).reshape_as(add)
+        for arm in ('A','G','Q','R','RQ','RG','RMS','Fixed'):
+            p = residual + add if arm in ('A','G','Q') else residual
+            if arm in ('RMS','Fixed'):
+                p = p*2
+            a,b = coordinates(arm,p,residual+add,add,.5)
+            self.assertTrue(torch.equal(a,b))
+
+    def test_source_weights(self):
+        from sources import equal
+        z = equal([np.zeros((3,2)),np.full((3,20),4.)])
+        self.assertEqual([z[k] for k in ('mean','low','high')],[2.,2.,2.])
+
+    def test_inventory(self):
+        from coverage_table import design
+        units = list(design())
+        self.assertEqual(len(set(units)),len(units))
+        for mode,count in dict(main=95,probe=95,geo1=95,spectral=95,geo2=6,matched=3,
+                               boundary=3,disjoint=36,triple=24).items():
+            self.assertEqual(sum(m==mode for *_,m in units),count)
+        self.assertEqual(sum(m.startswith('transfer-') for *_,m in units),570)
+
 if __name__=='__main__':
     unittest.main()

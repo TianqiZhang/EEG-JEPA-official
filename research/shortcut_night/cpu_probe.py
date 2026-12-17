@@ -11,7 +11,11 @@ def run(keys):
     assert pool.digest==pack['pool']
     x = torch.from_numpy(np.array(pool.data))/100
     net = EEGJEPA().eval()
-    if keys[0]=='disjoint':
+    if keys[0]=='triple':
+        keys = keys[1:]
+        from triple import probe as compute
+        out = Path('triple')
+    elif keys[0]=='disjoint':
         keys = keys[1:]
         from disjoint import probe as compute
         out = Path('disjoint')

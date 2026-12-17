@@ -55,11 +55,12 @@ def curves(root):
 def forest(root):
     z = pd.read_csv(root/'transfer_paired.csv')
     z = z[(z['head']=='Z12') & (z.budget=='16')]
-    comps = ['R-A','G-Q','RG-RQ','RG-A','interaction','RMS-A']
+    comps = ['R-A','G-Q','RG-RQ','RG-A','interaction','RMS-A','Fixed-Anew']
     fig,axes = plt.subplots(2,2,figsize=(11,7),layout='constrained',sharex=True)
     for ax,task,title in zip(axes.flat,['eyes','sleep','mi','words'],['Eyes','Sleep','Left / right (diagnostic)','Visual words']):
         for j,t in enumerate([1000,4000]):
-            d = z[(z.task==task)&(z.step==t)].set_index('comparison').reindex(comps)
+            names = [k+'host' if t==4000 and k.endswith('-A') else k for k in comps]
+            d = z[(z.task==task)&(z.step==t)].set_index('comparison').reindex(names)
             ax.errorbar(d['mean'],np.arange(len(d))+.24*j-.12,xerr=[d['mean']-d.low,d.high-d['mean']],
                         fmt='o',ms=4,color=COLORS[j],capsize=2,label=str(t))
         ax.set_yticks(range(len(comps)),comps)
@@ -68,6 +69,7 @@ def forest(root):
         ax.grid(axis='x',alpha=.15)
         ax.set_title(title)
     axes[0,0].legend(frameon=False,ncol=2,fontsize=8)
+    fig.suptitle('A denotes historical A at 1000 and paired Ahost at 4000. Fixed uses a fresh paired Anew.',fontsize=11)
     fig.supxlabel('Paired BA change (percentage points), 16 labels per class, participant bootstrap 95% intervals',fontsize=10)
     fig.savefig(root/'transfer.png',dpi=170)
     plt.close(fig)

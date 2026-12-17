@@ -15,6 +15,8 @@ DIFF = {'R-A':{'R':1,'A':-1},'G-Q':{'G':1,'Q':-1},'RG-RQ':{'RG':1,'RQ':-1},
 # Explicit matched continuation. Keep legacy-A contrasts visibly separate.
 for _arm in ['R','G','Q','RG','RQ','RMS','Fixed']:
     DIFF[_arm+'-Ahost'] = {_arm:1,'Ahost':-1}
+DIFF['Fixed-Anew'] = {'Fixed':1,'Anew':-1}
+DIFF['Anew-A'] = {'Anew':1,'A':-1}
 DIFF['Ahost-A'] = {'Ahost':1,'A':-1}
 DIFF['Ahost-init'] = {'Ahost':1,'init':-1}
 
@@ -142,9 +144,11 @@ def diagnostics(root,out,task,mode):
         seeds = sorted(group)
         if len(seeds)<3 and arm!='B':
             continue
-        for name in list(group[seeds[0]])+(['skill','hidden_fraction'] if mode=='main' else []):
+        for name in list(group[seeds[0]])+(['skill','hidden_fraction'] if mode=='main' else (['skill'] if mode=='aligned' else [])):
             den = None
             key = {'skill':'joint_loss','hidden_fraction':'hother_distance'}.get(name,name)
+            if name=='skill' and mode=='aligned':
+                key = 'zero_loss'
             a = np.stack([group[s][key][0] for s in seeds])
             windows,valid = group[seeds[0]][key][1:]
             if name=='skill':
@@ -213,7 +217,7 @@ def transfer(root,out):
                 continue
             rows.append(dict(task=task,arm='baseline' if h=='F' else a,step=t,head=h,budget=k,
                              **interval(np.stack([bank[s] for s in seeds]),seeds)))
-        for t in [1000,4000]:
+        for t in [100,500,1000,2000,4000]:
             for h in ['Z12','Z3','Z6','Z9','H12','U12','H3','H6','H9']:
                 for k in ['4','16','64','all']:
                     for name,terms in DIFF.items():
@@ -223,7 +227,7 @@ def transfer(root,out):
                         z = np.stack([sum(w*get(a,t,h,k)[s] for a,w in terms.items()) for s in seeds])
                         comparisons.append(dict(task=task,step=t,head=h,budget=k,comparison=name,**interval(z,seeds)))
                     if h=='H12':
-                        for a in ['A','R','Q','G','RG','RQ','RMS','Fixed','init','B','Ahost']:
+                        for a in ['A','R','Q','G','RG','RQ','RMS','Fixed','init','B','Ahost','Anew']:
                             bank = get(a,t,h,k)
                             seeds = sorted(bank)
                             if not seeds or (len(seeds)<3 and a!='B'):
@@ -231,6 +235,16 @@ def transfer(root,out):
                             for term,base in [('F',get('A',0,'F',k)),('H0',get('A',0,h,k))]:
                                 z = np.stack([bank[s]-base[s] for s in seeds])
                                 comparisons.append(dict(task=task,step=t,head=h,budget=k,comparison=a+'-vs-'+term,**interval(z,seeds)))
+        for contrast,terms in [('G-Q',{'G':1,'Q':-1}),('RG-RQ',{'RG':1,'RQ':-1}),('R-A',{'R':1,'A':-1}),('G-A',{'G':1,'A':-1})]:
+            for h in ['Z12','H12']:
+                for k in ['4','16','64','all']:
+                    def pair(t,s):
+                        return sum(weight*get('Ahost' if arm=='A' and t==4000 else arm,t,h,k)[s] for arm,weight in terms.items())
+                    try:
+                        z = np.stack([pair(4000,s)-pair(1000,s) for s in SEEDS])
+                    except KeyError:
+                        continue
+                    comparisons.append(dict(task=task,step=4000,head=h,budget=k,comparison='change_'+contrast,**interval(z,SEEDS)))
     save(out,'transfer',rows)
     save(out,'transfer_paired',comparisons)
 
@@ -241,6 +255,7 @@ def main(root,out):
             diagnostics(root,out,task,mode)
         probes(root,out,task)
     probes(root,out,"train","disjoint")
+    probes(root,out,"train","triple")
     transfer(root,out)
 
 if __name__=='__main__':

@@ -49,8 +49,25 @@ def compare(net,x,d,t,m,p,u,y):
 
 @torch.no_grad()
 def run(jobs):
-    net = EEGJEPA().cuda().eval()
-    pack,X = read_panel()
+    cpu = jobs[0]=='--cpu'
+    if cpu:
+        jobs = jobs[1:]
+        torch.set_num_threads(6)
+    net = EEGJEPA().to('cpu' if cpu else 'cuda').eval()
+    portable = jobs[0]=='--portable'
+    if cpu:
+        from night import Pool, POOL
+        pack = torch.load('panel.pt',weights_only=False)
+        pool = Pool(POOL,100)
+        assert pool.digest==pack['pool']
+        X = torch.from_numpy(np.array(pool.data))/100
+    elif portable:
+        from standby import inputs,state
+        jobs = jobs[1:]
+        pack,pool = inputs()
+        X = torch.from_numpy(np.array(pool.data)).cuda()/100
+    else:
+        pack,X = read_panel()
     path = Path('boundary')
     path.mkdir(exist_ok=True)
     who = pack['who'][pack['ref']]
@@ -62,13 +79,18 @@ def run(jobs):
         start = time.time()
         s,a,i = key.split('-')
         seed,step = int(s),int(i)
-        load(net,seed,a,step)
+        if portable:
+            params,digest = state(key)
+            net.load_state_dict(params)
+        else:
+            load(net,seed,a,step)
+            digest = sha(checkpoint(seed,a,step))
         ref = full_teacher(net,X[pack['ref']])
         mu = torch.einsum('lbtd,b->ltd',ref,weights)
         y = full_teacher(net,X[ids])
         acc = {}
         for b,j,c,t in pack['score']:
-            c,t = c.cuda(),t.cuda()
+            c,t = c.to(X.device),t.to(X.device)
             sl = slice(b,b+len(c))
             x = X[ids[sl]]
             p = predict(net,x,c,t)
@@ -84,7 +106,7 @@ def run(jobs):
             store(acc,{k:torch.stack([v[k] for v in stats]).mean(0) for k in stats[0]})
         values = {k:torch.cat(v).reshape(4,len(ids),4).cpu().numpy() for k,v in acc.items()}
         finish(path/f'{key}.npz',values,dict(seconds=time.time()-start,code=sha(__file__),
-              weights=sha(checkpoint(seed,a,step)),panel=sha('panel.pt')))
+              weights=digest,panel=sha('panel.pt')))
         print(key,time.time()-start,flush=True)
 
 if __name__=='__main__':

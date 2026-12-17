@@ -19,7 +19,13 @@ def state(key):
         assert sha(w)==json.loads(w.with_suffix('.json').read_text())['output']
         return torch.load(w,map_location='cpu',weights_only=True),sha(w)
     s,a,t = key.split('-')
-    w = Path('standby')/f'{s}-{a}'/f'step-{t}.pt'
+    if a=='Ahost':
+        a = 'A'
+    if t=='1000' and a not in ('Fixed','Anew'):
+        w = Path('bridge')/f'{s}-{a}.pt'
+        assert sha(w)==w.with_suffix('.sha').read_text().strip()
+    else:
+        w = Path('standby')/f'{s}-{a}'/f'step-{t}.pt'
     return torch.load(w,map_location='cpu',weights_only=False)['model'],sha(w)
 
 @torch.no_grad()
