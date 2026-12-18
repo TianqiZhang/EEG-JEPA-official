@@ -1,3 +1,4 @@
 hours,groups,new_groups,records,records_scanned,unique,group_minutes_median,group_minutes_p95,group_minutes_max,exact_dev_overlap,short_segments,channel_segments,filter_segments,peak_windows,nonfinite,flat,duplicates,read_errors
 100,791,791,791,1077,12000,7.5,15.0,15.0,0,1953,3701,8,26926,0,0,2,0
 500,4083,3292,4083,5666,60000,7.0,15.0,15.0,0,15940,33971,81,157415,0,0,63,0
+2500,7746,3663,24569,51355,300000,10.0,71.0,1585.0,0,234375,519871,992,1238257,0,0,1108,0
