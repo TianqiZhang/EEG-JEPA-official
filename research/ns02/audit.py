@@ -26,8 +26,10 @@ def audit(out):
     counts=Counter()
     reports=[]
     hours=sorted(map(int,locked))
+    scanned=0
     for line in (base/'ledger').open():
         idx,p,r,stat,entries=json.loads(line)
+        scanned=max(scanned,idx+1)
         counts.update(stat)
         for start,h in entries:
             assert h not in seen and h not in dev
@@ -42,7 +44,7 @@ def audit(out):
             persons=Counter(v[0] for v in rows)
             prev=reports[-1]['groups'] if reports else 0
             reports.append(dict(hours=level,groups=len(persons),new_groups=len(persons)-prev,
-                records=len(set(v[1] for v in rows)),records_scanned=idx+1,unique=len(seen),
+                records=len(set(v[1] for v in rows)),records_scanned=scanned,unique=len(seen),
                 group_minutes_median=np.median(list(persons.values()))/2,
                 group_minutes_p95=np.percentile(list(persons.values()),95)/2,
                 group_minutes_max=max(persons.values())/2,exact_dev_overlap=0,
