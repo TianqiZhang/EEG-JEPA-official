@@ -27,7 +27,7 @@ def ordered(db):
             yield groups[k].pop()
         keys=[k for k in keys if groups[k]]
 
-def read(row):
+def read(row,offset=0):
     root=Path(os.environ['DELIVERY'])
     raw=inside(root,row['admission']).read_bytes()
     check(row['admission_sha256'] is None or sha(raw)==row['admission_sha256'],'admission')
@@ -83,7 +83,7 @@ def read(row):
                 else: items.append((lo+trim+j,w.copy()))
     random.Random(row['relative_path']).shuffle(items)
     stats['pass']=len(items)
-    return stats,items[:30]
+    return stats,items[offset:offset+30]
 
 def safe_read(row):
     try:
