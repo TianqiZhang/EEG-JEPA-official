@@ -171,6 +171,8 @@ def equal(a,b):
 
 def verify():
     torch.use_deterministic_algorithms(True)
+    torch.backends.cuda.enable_flash_sdp(False)
+    torch.backends.cuda.enable_mem_efficient_sdp(False)
     train('A0.42',True,37)
     out=Path('check/A0.42')
     snap=out/'last.pt'
@@ -197,6 +199,8 @@ def verify():
     assert fingerprint(ix,c[0],t[0])==logs[0]['batch']
     # Standard indexed write requires nondeterministic mode in torch 2.2.
     torch.use_deterministic_algorithms(False)
+    torch.backends.cuda.enable_flash_sdp(True)
+    torch.backends.cuda.enable_mem_efficient_sdp(True)
     torch.manual_seed(42)
     m=EEGJEPA().cuda().train()
     opt=torch.optim.AdamW([p for p in m.parameters() if p.requires_grad],weight_decay=.05)
