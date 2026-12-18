@@ -1,0 +1,7 @@
+task,candidates,fit,test,duplicate_union,cross_source_exact,scored,median_open_uv,median_closed_uv
+on003602,63,4,1,0,0,0,NA,NA
+on003602_wide,63,41,20,0,0,1,253.45982361,123.63793182
+nm000114,63,20,10,4,0,1,76.61667633,69.1997757
+nm000114_wide,63,36,16,4,0,1,134.86608887,70.85707092
+on006040,28,1,0,0,0,0,NA,NA
+on006040_wide,28,16,7,0,0,1,279.94903564,182.48753357
