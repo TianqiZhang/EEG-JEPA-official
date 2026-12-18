@@ -1,6 +1,6 @@
 # EEG-JEPA 表征研究 · 本地接手说明
 
-> **[NS02 · 规模与迁移实验](NS02.md)** 已下发，待本地执行和报告。[四卡队列](ns02_queue.json) · [NSP 支线终审](shortcut_night/FINAL_INDEPENDENT_REVIEW.md)。以下为历史记录。
+> **[NS02 · 规模与迁移实验](NS02.md)** 已启动。[阶段结果](NS02_RESULTS.md) · [登记](NS02_LOCK.md)。[四卡队列](ns02_queue.json) · [NSP 支线终审](shortcut_night/FINAL_INDEPENDENT_REVIEW.md)。以下为历史记录。
 
 > **[NS01 开发结果](NS01_RESULTS.md)**　睡眠融合未过筛，听觉人数不足停评，视觉词任务完成。每类 16 时保留电极的预训练读出相对初始化下降 2.74 pp。暂不扩算。[研究目标](NORTH_STAR.md) · [登记](NS01.md) · [视觉备选](NS01_VISUAL.md)。下方为历史记录。
 
