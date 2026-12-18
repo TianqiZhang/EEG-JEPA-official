@@ -1,5 +1,7 @@
 # EEG-JEPA 表征研究 · 本地接手说明
 
+> **[NS02 · 规模与迁移实验](NS02.md)** 已下发，待本地执行和报告。[四卡队列](ns02_queue.json) · [NSP 支线终审](shortcut_night/FINAL_INDEPENDENT_REVIEW.md)。以下为历史记录。
+
 > **[NS01 开发结果](NS01_RESULTS.md)**　睡眠融合未过筛，听觉人数不足停评，视觉词任务完成。每类 16 时保留电极的预训练读出相对初始化下降 2.74 pp。暂不扩算。[研究目标](NORTH_STAR.md) · [登记](NS01.md) · [视觉备选](NS01_VISUAL.md)。下方为历史记录。
 
 2026-12-16 · 方案 v1 · **执行中，见 [研究进展](STATUS.md)**。这是本 fork 的独立研究计划，不代表上游作者结论。起始 [代码快照](https://github.com/TianqiZhang/EEG-JEPA-official/tree/925b1194d5abf1e95ca2a2e7416b5a5d268845df)。分支保留方案、实现和汇总结果。逐窗复跑需要私有数据、日志和模型。
