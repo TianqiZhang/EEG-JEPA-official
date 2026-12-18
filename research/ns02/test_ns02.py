@@ -73,3 +73,30 @@ class TestNS02(unittest.TestCase):
         self.assertIsNone(extra.pair(w,100,200))
         np.testing.assert_allclose(extra.pair(w,200,200)[0],w[:,:200])
         self.assertEqual(sha(w),hashlib.sha256(w.tobytes()).hexdigest())
+
+    def test_statistics(self):
+        from research.ns02.results import stats,contrasts
+        y=np.array([0,1,1,1])
+        self.assertEqual(stats(np.tile(y*100,(3,1)),y)['mean'],50.)
+        v=np.full((3,2,4),3.)
+        np.testing.assert_array_equal(contrasts(dict(A0=v,A5=v*2))['A5 minus A0'],v)
+
+    def test_unequal_all(self):
+        import tempfile
+        from unittest.mock import patch
+        who=np.arange(55)
+        test=who>=36
+        y=(who%3==0).astype(int)
+        plans=extra.designs(who,y,test)
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            np.savez(root/'covid.npz',x=np.zeros((55,1,19,20)),who=who,test=test,y=y,**plans)
+            with patch.object(e,'Path',return_value=root):
+                v=e.read('covid')[-1]['all']
+                self.assertEqual(len(v[0]),36)
+
+    def test_acquisition_boundary(self):
+        pos=dict(start_seconds=5.2,start_sample_fractional=5200,stop_sample_fractional=51200,achieved_output_sfreq=200)
+        self.assertEqual(extra.acquisition_start(pos,9200),1040)
+        with self.assertRaises(AssertionError):
+            extra.acquisition_start(pos,8200)

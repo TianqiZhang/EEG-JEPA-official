@@ -129,6 +129,16 @@ def events(f,task):
         if [v for _,v in items]!=[0,1]*4 or not np.allclose(np.diff([i for i,_ in items]),60000,atol=1000): return []
     return items
 
+def acquisition_start(pos,length):
+    # parent_output_start is relative to a continuous parent, which can start
+    # after a BIDS boundary. TSV markers use the original sample clock.
+    lo=pos['start_sample_fractional']
+    assert pos['achieved_output_sfreq']==200
+    assert abs(pos['start_seconds']*1000-lo)<.51
+    assert abs((pos['stop_sample_fractional']-lo)/5-length)<1.01
+    return lo/5
+
+
 def read(root,bids,row,task,count):
     raw=inside(root,row['admission']).read_bytes()
     assert not row['admission_sha256'] or sha(raw)==row['admission_sha256']
@@ -164,7 +174,10 @@ def read(root,bids,row,task,count):
                 lo=s['parent_output_start']
                 if not clinical:
                     pos=json.loads(g.attrs['source_position_json'])
-                    if abs(pos['start_sample_fractional']-lo*5)>.51: continue
+                    if task=='laser':
+                        lo=acquisition_start(pos,length)
+                    elif abs(pos['start_sample_fractional']-lo*5)>.51:
+                        continue
             else: lo=round(s['start_seconds']*200)
             if clinical:
                 for j in range(0,length-5999,6000):
@@ -174,7 +187,7 @@ def read(root,bids,row,task,count):
                 continue
             spans=[]
             for onset,k in items:
-                t=round(onset/5)-lo
+                t=round(onset/5-lo)
                 l,r=(t+1000,t+7000) if task=='alternate' else (t-200,t+200)
                 if 0<=l and r<=length: spans.append((l,r,k))
             if not spans: continue

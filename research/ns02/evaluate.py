@@ -36,7 +36,11 @@ def read(task):
     assert len(x)==len(y)==len(who)==len(test)
     assert not np.intersect1d(who[test],who[~test]).size
     for k,v in d.items():
-        assert not test[v].any() and (y[v].sum(1)*2==v.shape[1]).all()
+        assert not test[v].any()
+        if k=='all' and task in CLINICAL:
+            assert np.array_equal(np.sort(v[0]),np.flatnonzero(~test))
+        else:
+            assert (y[v].sum(1)*2==v.shape[1]).all()
     if task not in ('icu','covid'):
         for i in np.unique(who):
             assert set(y[who==i])=={0,1}
