@@ -1,0 +1,91 @@
+{
+  "version": 2,
+  "base": "0675855",
+  "scope": "development",
+  "arm": "A",
+  "batch": 128,
+  "seeds": [
+    42,
+    137,
+    3072
+  ],
+  "cells": [
+    {
+      "id": "A0",
+      "hours": 100,
+      "steps": 4000,
+      "windows": 12000
+    },
+    {
+      "id": "A1",
+      "hours": 100,
+      "steps": 20000,
+      "windows": 12000
+    },
+    {
+      "id": "A2",
+      "hours": 500,
+      "steps": 4000,
+      "windows": 60000
+    },
+    {
+      "id": "A3",
+      "hours": 500,
+      "steps": 20000,
+      "windows": 60000
+    },
+    {
+      "id": "A4",
+      "hours": 2500,
+      "steps": 20000,
+      "windows": 300000
+    },
+    {
+      "id": "A5",
+      "hours": 2500,
+      "steps": 100000,
+      "windows": 300000
+    }
+  ],
+  "lanes": [
+    [
+      "A0.42",
+      "A1.137",
+      "A5.42",
+      "A2.42"
+    ],
+    [
+      "A0.137",
+      "A1.3072",
+      "A5.137",
+      "A2.137"
+    ],
+    [
+      "A0.3072",
+      "A2.3072",
+      "A5.3072",
+      "A3.3072"
+    ],
+    [
+      "A1.42",
+      "A3.42",
+      "A3.137",
+      "A4.42",
+      "A4.137",
+      "A4.3072"
+    ]
+  ],
+  "eval_steps": [
+    0,
+    4000,
+    20000,
+    50000,
+    100000
+  ],
+  "primary_labels_per_class": 16,
+  "open_r07": false,
+  "source": "TUEG v2.0.2 / 01_tcp_ar",
+  "snapshot": "5ac1881b92de66f8ea02e901f8a43c4f4e66435100d272a46eb28dcc482cafda",
+  "prefix100": "d8c0b76739ae2a31ff158954d492e37b786bf43f0271e6cb6a09b98f3fc2d08d",
+  "priority": "promote pending A5 in each lane once its pool is sealed; skip waiting tiers"
+}
