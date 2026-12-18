@@ -38,3 +38,5 @@ CUDA_VISIBLE_DEVICES=0 "$PY" -m research.ns02.tasks adapt
 ```
 
 tasks 只运行已有权重和数据，按输出锁去重，可在独立进程上复用。frozen 用 CPU，末尾追加 watch 表示每三分钟查新权重。adapt 必须在已空闲的训练卡上单卡执行，extended 加入额外任务和可选预算。所有含输入、权重或逐人分数的文件只留在私域，tables 中仅审核通过的汇总进入仓库。
+
+使用 research.ns02.audit 在私域生成实测训练曝光、输入审计和已完成适配成本。仅在相应 lanes 全部完成后，用 CUDA_VISIBLE_DEVICES 指向该卡，运行 python -m research.ns02.after extended；该入口同时检查 complete 标记和显卡空闲。以旧代码运行过的 gap 间隙探测已禁用。
