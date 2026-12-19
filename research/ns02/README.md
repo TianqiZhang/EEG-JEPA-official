@@ -40,3 +40,20 @@ CUDA_VISIBLE_DEVICES=0 "$PY" -m research.ns02.tasks adapt
 tasks 只运行已有权重和数据，按输出锁去重，可在独立进程上复用。frozen 用 CPU，末尾追加 watch 表示每三分钟查新权重。adapt 必须在已空闲的训练卡上单卡执行，extended 加入额外任务和可选预算。所有含输入、权重或逐人分数的文件只留在私域，tables 中仅审核通过的汇总进入仓库。
 
 使用 research.ns02.audit 在私域生成实测训练曝光、输入审计和已完成适配成本。仅在相应 lanes 全部完成后，用 CUDA_VISIBLE_DEVICES 指向该卡，运行 python -m research.ns02.after extended；该入口同时检查 complete 标记和显卡空闲。以旧代码运行过的 gap 间隙探测已禁用。
+
+## NS02 独立复核补充
+
+用原 A 队列工作目录，确认三个空闲设备，分别给三个进程配置 CUDA_VISIBLE_DEVICES。每个序号只启动一次，旧适配文件只核对摘要并复用。原始 900 次适配成本以补充前的已提交表为准，补充期间不覆盖原表。NEW 和 LEGACY 对应共享数据说明中的两个只读池，VOCAB 是定义 standard_1020 的源文件。
+
+```bash
+"$PY" -m unittest research.ns02.test_draws
+"$PY" -m research.ns02.capacity "$NEW" "$VOCAB"
+"$PY" -m research.ns02.capacity "$LEGACY"
+for rank in 0 1 2; do
+    CUDA_VISIBLE_DEVICES=$((rank+1)) "$PY" -u -m research.ns02.draws "$rank" 3 > "supplement-$rank.log" 2>&1 &
+done
+wait
+"$PY" -m research.ns02.draws summary
+```
+
+汇总校验适配与冻结文件中的权重摘要。draw_detail 为每抽三种子配对差及均值，draw_summary 使用从 0 开始的半开抽号区间。统计只对测试人配对重抽，另列以总体分母计算的抽号均值标准差、种子均值标准差及去掉二者主效应后的残差均方根，三者平方和等于全部种子与抽号组合的方差。残差含交互及未分离的优化随机性。
