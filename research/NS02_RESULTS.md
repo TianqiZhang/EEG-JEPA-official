@@ -1,6 +1,6 @@
 # NS02 结果 · 2026-12-19
 
-**登记队列已完成，待独立复核。** [协议](NS02.md) · [训练锁定](NS02_LOCK.md) · [额外 DEV](NS02_DEV.md) · [实际队列](ns02/actual.json)。未打开 R07。以下结论限 DEV。
+**登记队列已完成。[独立复核](NS02_AUDIT.md)及 [20 抽补充结果](NS02_DRAWS.md)已更新。** [协议](NS02.md) · [训练锁定](NS02_LOCK.md) · [额外 DEV](NS02_DEV.md) · [实际队列](ns02/actual.json)。未打开 R07。以下结论限 DEV。
 
 ## 最终结果
 
