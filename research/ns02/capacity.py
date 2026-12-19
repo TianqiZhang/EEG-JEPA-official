@@ -37,7 +37,7 @@ def match(channels, windows):
 
 # Known DEV and reserved names only. This negative list cannot certify isolation.
 HOLD = set("""on004148 on007181 on007172 nm000211 nm000246
-on008302 on005280 on006866 on008082 nm000289 nm000179 on003522""".split())
+on008302 on005280 on006866 on008082 nm000289 nm000179 on003522 on007827 on004602""".split())
 
 
 def source(path):

@@ -9,7 +9,7 @@ def snapshot():
         if not (p/'config.json').exists(): continue
         cfg=json.loads((p/'config.json').read_text())
         name,seed=p.name.split('.')
-        hours=next(v['hours'] for v in json.loads(Path(__file__).with_name('actual.json').read_text())['cells'] if v['id']==name)
+        hours=500 if name=='A6' else next(v['hours'] for v in json.loads(Path(__file__).with_name('actual.json').read_text())['cells'] if v['id']==name)
         spec=json.loads(Path('pool_v1',str(hours)+'.json').read_text())
         counts=np.zeros(spec['windows'],dtype=int)
         step=0
