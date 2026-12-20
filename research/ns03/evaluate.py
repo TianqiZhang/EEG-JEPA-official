@@ -18,6 +18,19 @@ B = str(Q['budget'])
 OUT = WORK/'eval'
 
 
+# For private LAN copies the registered ID is provenance, not a receiver-side digest.
+DEV_BYTES = dict(eyes=39226018,sleep=175141368,words=33210022,picture=47813382,
+                 auditory=44311446,visual=41236758)
+
+
+def provenance(task,path):
+    if path.stat().st_mode & 0o222:
+        return digest(path)  # source-side preparation
+    if path.stat().st_size!=DEV_BYTES[task]:
+        raise ValueError('unexpected DEV size')
+    return json.loads((WORK/'dev.json').read_text())[task]
+
+
 def dataset(task):
     assert task in TASKS
     path = (Path('ns02dev') if task in Q['primary'] else WORK/'dev')/(task+'.npz')
@@ -36,7 +49,7 @@ def dataset(task):
     assert draws.shape==(Q['draws'],2*Q['budget'])
     assert draws.min()>=0 and not test[draws].any() and (y[draws].sum(1)==Q['budget']).all()
     assert all(len(np.unique(ix))==len(ix) for ix in draws)
-    return (x,y,who,test,{B:draws}),digest(path)
+    return (x,y,who,test,{B:draws}),provenance(task,path)
 
 
 def audit():

@@ -59,3 +59,16 @@ python -m research.ns03.evaluate summary
 ### 四卡配对队列
 
 仅在获准使用四张卡后，从私有目录运行 `python -m research.ns03.paired --gpus 0 1 2 3 --workers 8`。先启动种子 42，首 200 步检查初始化、批次指纹、梯度和损失，再按空闲卡对调度 137、3072。每个种子结束时核对两臂全程指纹。只排 B0/B1，不排扩池和评测。若子进程失败则停止新增调度，排查前先确认幸存进程状态。
+
+## 六任务下游队列
+
+在包含完成标记和学生权重的私有目录使用同一训练版本。只复制六个已登记的开发文件和源端 ns03/dev.json，局域网传输检查命令退出状态、文件长度及数组结构。接收端把开发文件设为只读，使用源端登记标识作为缓存键，不能据此声明接收端逐字节复验。保留测试人隔离和标签抽号检查。源端从头构建的可写文件仍按原流程登记。
+
+```bash
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m research.ns03.run_eval --gpus 0 1 2 3 --cpu 6 --streams 3
+```
+
+GPU 空闲时使用上述命令。若首卡正在单独执行视觉词 B0 种子 42 的试跑，追加 `--wait-first`，待该卡释放再启动其余分配到首卡的任务。每个 CPU 进程使用两线程。只读入 init、B0、B1，不调度 B2。已有输出按模型与数据标识复用，未完成的全参任务从已落盘抽号接续。重启前确认无遗留工作进程。所有进程成功后自动汇总 transfer.csv、core.csv。
+
+冻结 54 组齐备后可独立运行 `python -m research.ns03.frozen_report`，在私有 ns03/tables 下生成 frozen_tasks.csv、frozen_families.csv。所有均值为受试者等权 BA 百分数，对照差为百分点。预训练决策仍依赖全参结果。
