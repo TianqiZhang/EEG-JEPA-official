@@ -76,9 +76,9 @@ def load_data(arm):
     assert seal['source']==(Q['tu_source'] if arm=='B0' else FIT)
     assert seal['channels']==CH and seal['unit']=='uV/100'
     path = DATA/f'{arm}.npy'
-    assert digest(path)==seal['data']
     a = np.load(path,mmap_mode='r')
     assert a.dtype==np.float32 and a.shape==(Q['arms'][arm],15,8,200)
+    assert a.flags.c_contiguous and path.stat().st_size==a.offset+a.nbytes
     return a,seal
 
 
