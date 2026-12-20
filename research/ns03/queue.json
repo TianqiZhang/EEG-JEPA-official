@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "scope": "DEV",
+  "open_r07": false,
+  "seeds": [42,137,3072],
+  "batch": 128,
+  "steps": 100000,
+  "milestones": [0,4000,20000,50000,100000],
+  "channels": ["FP1","FP2","F3","F4","C3","C4","P3","P4","O1","O2","F7","F8","FZ","CZ","PZ"],
+  "seconds": 8,
+  "hz": 200,
+  "arms": {"B0":225000,"B1":225000,"B2":787500},
+  "primary": ["eyes","sleep","words","picture"],
+  "reserve": ["on007069","on007056","nm000132","on004574","on004621","on003620"],
+  "extra": ["auditory","visual"],
+  "budget": 16,
+  "draws": 20
+}
