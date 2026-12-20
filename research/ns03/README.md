@@ -72,3 +72,5 @@ python -m research.ns03.run_eval --gpus 0 1 2 3 --cpu 6 --streams 3
 GPU 空闲时使用上述命令。若首卡正在单独执行视觉词 B0 种子 42 的试跑，追加 `--wait-first`，待该卡释放再启动其余分配到首卡的任务。每个 CPU 进程使用两线程。只读入 init、B0、B1，不调度 B2。已有输出按模型与数据标识复用，未完成的全参任务从已落盘抽号接续。重启前确认无遗留工作进程。所有进程成功后自动汇总 transfer.csv、core.csv。
 
 冻结 54 组齐备后可独立运行 `python -m research.ns03.frozen_report`，在私有 ns03/tables 下生成 frozen_tasks.csv、frozen_families.csv。所有均值为受试者等权 BA 百分数，对照差为百分点。预训练决策仍依赖全参结果。
+
+全参完成后执行 `python -m research.ns03.check_eval`，核对 90 个任务与窗口组合下的全部 1,800 份抽号记录，写出 selection.csv。
