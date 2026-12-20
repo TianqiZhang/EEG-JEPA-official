@@ -1,0 +1,4 @@
+arm,windows,hours,groups,max_windows,sources,largest_source,families,plan
+B0,225000,500.0,3128,216,1,225000,"{""clinical"": 225000}",3182b1e1f93a1a4a7113ce476d5940b0e36c884d5e2db1f8c67b96c09354295a
+B1,225000,500.0,3128,216,109,10836,"{""attention"": 31674, ""cognition"": 54041, ""motor"": 24962, ""other"": 38604, ""perception"": 35265, ""state"": 40454}",e892567859ce0ea2bce8aae6ee17af5c0c05dd2ecd84270bd4367cfac49d5f4d
+B2,742500,1650.0,3128,714,109,35745,"{""attention"": 104634, ""cognition"": 178405, ""motor"": 82352, ""other"": 127188, ""perception"": 116305, ""state"": 133616}",38fbd5c291395938296a820b80554116973174b43134b4c73d42f345db0a6e9d

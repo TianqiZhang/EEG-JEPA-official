@@ -39,6 +39,7 @@ def verify():
         np.testing.assert_array_equal(indices['B2'][pos],indices['B1'])
         np.testing.assert_array_equal(groups['B2'][pos],groups['B1'])
     hashes = json.loads((WORK/'dev.json').read_bytes())
+    assert hashes==Q['dev'] and source==Q['tu_source']
     for task in TASKS:
         assert dataset(task)[1]==hashes[task]
     save(TABLES,'preflight',report)

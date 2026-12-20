@@ -60,8 +60,23 @@
   ],
   "budget": 16,
   "draws": 20,
-  "plans": {},
+  "plans": {
+    "B0": "3182b1e1f93a1a4a7113ce476d5940b0e36c884d5e2db1f8c67b96c09354295a",
+    "B1": "e892567859ce0ea2bce8aae6ee17af5c0c05dd2ecd84270bd4367cfac49d5f4d",
+    "B2": "38fbd5c291395938296a820b80554116973174b43134b4c73d42f345db0a6e9d"
+  },
   "exclude_family": [
     "on006861"
-  ]
+  ],
+  "tu_ok": "fe186018fe963f10559d8421485e3d6bce7fe1829c1c148f47f285ab46959a4d",
+  "tu_source": "483a30642dd0cc4fe2a0834d8c81421540a13aadaf852a796660e6bff2c04d57",
+  "atlas_ok": "1a703af9a8577c19fee9b8e03ad6bf37a001312e6a75276a2d8b0378db3994d8",
+  "dev": {
+    "auditory": "0dc39a9dc311329f4dfcf347aaca08bca7ab129bdc51e3e65678736a263773f7",
+    "eyes": "9bf7a08d9384cf6bd2cde5a903bea120b259aecd1e2e1575432215984533dadd",
+    "picture": "830f467cf0508a39750811b7f1dcb011ca0b3dffcfbb2c9bd09eae6c332606c1",
+    "sleep": "ea788d5dc208f8f5b03f8a03b641e7f1ee03f6cb32d471d8126f301dbae5deb6",
+    "visual": "bddeb681d9e5732db13670e9df03a1a6241886fa4f92bdec9b55eaf63df36ecd",
+    "words": "6cdb075c878c2a84d04597243ee700bed50d91abcde4e5455159bc4daf208a7f"
+  }
 }
