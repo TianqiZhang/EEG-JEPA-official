@@ -1,0 +1,6 @@
+dataset,task,records,fit,test,admitted,duplicates,rejections
+on007069,AuditoryOddball,271,72,43,True,0,"{""boundary"": 1, ""capacity"": 61, ""channels_or_span"": 94}"
+on007056,VisualOddball,275,68,39,True,0,"{""capacity"": 74, ""channels_or_span"": 94}"
+nm000132,MMN,40,0,0,False,0,"{""metadata_only"": 40}"
+nm000132,P3,40,0,0,False,0,"{""metadata_only"": 40}"
+on004574,Oddball,145,0,0,False,0,"{""channels_or_span"": 145}"

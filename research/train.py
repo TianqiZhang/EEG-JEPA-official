@@ -89,7 +89,7 @@ def update(model, opt, x, ctx, tgt, cfg, arm, weight, seed, bf16=False,
     reg = cfg["reg"] if arm != "B" else 0.
     vc = PLAN["predictor_vcreg"]
     loss, pred, context, stats = compute_structured_latent_loss(
-        *outputs, ctx, tgt, 30, cfg["ctx"], lambda_var=reg*vc["variance"],
+        *outputs, ctx, tgt, x.shape[2], cfg["ctx"], lambda_var=reg*vc["variance"],
         lambda_cov=reg*vc["covariance"], return_stats=True)
     log = dict(pred=pred, context=context, vc=stats["l_reg"])
     if calibration or weight:

@@ -1,0 +1,56 @@
+# NS03 复跑手册
+
+[实验设计](../NS03.md) · [队列](queue.json) · [准备报告](../NS03_READY.md)。仅内部研究。代码不注册后台训练服务。不要在版本库或共享包目录下运行数据命令。使用 Python 3.11+，保持断言开启，工作目录为权限 0700 的私有区，`PYTHONPATH` 指向检出的项目根。防止 NumPy、PyTorch 和 BLAS 版本变化造成索引或结果漂移。
+
+## CPU 准备
+
+在代码库可独立运行合成测试，无需实验数据。
+
+```bash
+python -m unittest research.ns03.test_ns03 research.ns02.test_ns02 research.ns02.test_ext research.ns02.test_draws research.ns02.test_native
+```
+
+私有区沿用 NS02 的只读 db、pool_v1/{2500.json,train.f32} 和 ns02dev 下 eyes、sleep、words、picture 四个 NPZ。ATLAS 指向 C02 full，仅读 fit.tsv、slots.npy、manifest.json、fit.npy。DELIVERY 指向平台交付根，BIDS 指向各来源目录的上级。使用原平台快照，若哈希不符先回查版本。原始数据仍受来源许可和本地访问限制。
+
+以下为**从空的私有 ns03 目录复建**的命令。在已有准备产物上只需运行最后一项核验。全量质控顺序读约 255 GB，应在数据机器 I/O 允许时执行。
+
+```bash
+umask 077
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+mkdir -p ns03/tables
+python -m research.ns03.relations
+python -m research.ns03.events
+python -m research.ns03.evaluate audit
+python -m research.ns03.tu_check
+python -m research.ns03.atlas_check
+python -m research.ns03.pools
+python -m research.ns03.preflight
+```
+
+tu_check 与 atlas_check 分别核对原始 SHA256 并生成布尔掩码。pools 对掩码验签，生成 plans-v3 的 ix 和 group。B0 的 ix 整除 3 取旧行，余数乘 8 取秒偏移；其余两组直接索引 fit。preflight 核对入选行、组配额、嵌套关系，每组等距读 32 窗检查映射，并复核全部 DEV 文件。它不重新读取整个大文件。母池、掩码或索引变更时必须先解释差异，不能简单刷新登记值。
+
+## 选定计算节点之后
+
+正式打包是附加的准备步骤。每组顺序读一次相应母池，生成连续 float32 NPY，并核对母池哈希、入选波形质控、臂内去重和读回哈希。需保留额外磁盘余量。禁止使用中断的 part 文件，禁止把 Atlas 验证集并入训练。B0 和 B1 各约 21.6 GB，B2 约 71.28 GB。若改用其他服务器，先核查数据使用范围和授权，再决定是否传输私有包，避免复制整个母池。
+
+```bash
+python -m research.ns03.stage B0
+python -m research.ns03.stage B1
+```
+
+只有资源可用且获准开训后才执行后续命令。单进程只使用分配的一张可见卡，独立运行配对种子。先验证一个种子的 B0/B1 显存、吞吐、损失及前 200 步配对指纹，确认无误后再排余下种子。相同命令从 last.pt 续跑，拒绝覆盖完成标记。每 2,000 步保存优化器和随机态，保存全部登记学生终点。每次训练读取已封包数据的完整 SHA256。
+
+```bash
+python -m research.ns03.train B0 42
+python -m research.ns03.train B1 42
+```
+
+其余种子见队列。B2 只在扩池决策后独立打包、训练。评测要求同种子的 B0 完成并核对初始化、代码和终点权重。每个 cell × seed × task 独立调用，init 取配对 B0 的 0 步。frozen 用 CPU，full 用获分配的 GPU。事件前窗、响应窗独立拟合。只在 init、B0、B1 全部六任务三种子两种读出齐全后汇总。包含完整 B2 时用 summary --b2。
+
+```bash
+python -m research.ns03.evaluate frozen --cell B1 --seed 42 --task words
+python -m research.ns03.evaluate full --cell B1 --seed 42 --task words
+python -m research.ns03.evaluate summary
+```
+
+只允许审查后发布脱敏汇总。波形、私有索引、参与者映射、抽号、模型、逐人结果和训练日志均留在私域。无确认集入口。

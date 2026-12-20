@@ -53,7 +53,7 @@ def ba(pred,y,who):
 
 def bands(x):
     width=min(x.shape[-1],400)
-    power=np.abs(np.fft.rfft(x.astype(float).reshape(len(x),19,-1,width)))**2
+    power=np.abs(np.fft.rfft(x.astype(float).reshape(len(x),x.shape[1],-1,width)))**2
     f=np.fft.rfftfreq(width,1/200)
     return np.log(np.column_stack([power[...,(f>=a)&(f<b)].mean(-1).mean(-1)
                         for a,b in [(1,4),(4,8),(8,13),(13,30),(30,45)]])+1e-12)
@@ -108,9 +108,9 @@ def freeze(tag,task,device):
         print('frozen',tag,name,round(time.time()-start,2),flush=True)
 
 class Adapt(nn.Module):
-    def __init__(self,state,partial):
+    def __init__(self,state,partial,encoder=None):
         super().__init__()
-        self.net=EEGJEPA().context_encoder
+        self.net=EEGJEPA().context_encoder if encoder is None else encoder
         self.net.load_state_dict(state,strict=True)
         if partial:
             self.net.requires_grad_(False)
@@ -148,12 +148,13 @@ def split(ix,y,who):
             return train,valid
     return None
 
-def adapt(tag,task,mode,budget,draw,device='cuda'):
+def adapt(tag,task,mode,budget,draw,device='cuda',*,data=None,weights=None,
+          output=Path('adapt'),encoder_factory=None):
     start=time.time()
-    x,y,who,test,plans=read(task)
+    x,y,who,test,plans=read(task) if data is None else data
     if budget not in plans or draw>=len(plans[budget]): return
-    state,digest=checkpoint(tag)
-    path=Path('adapt')/mode
+    state,digest=checkpoint(tag) if weights is None else weights
+    path=output/mode
     path.mkdir(exist_ok=True,parents=True)
     dest=path/f'{tag}.{task}.{budget}.{draw}.npz'
     if dest.exists():
@@ -161,11 +162,11 @@ def adapt(tag,task,mode,budget,draw,device='cuda'):
         return
     ix=plans[budget][draw]
     seed=int(tag.split('.')[1])*10000+8100+draw
-    X=torch.from_numpy(x[:,-1].reshape(len(x),19,-1,200)).to(device)/100
+    X=torch.from_numpy(x[:,-1].reshape(len(x),x.shape[2],-1,200)).to(device)/100
     Y=torch.as_tensor(y,dtype=torch.long,device=device)
     def fit(train,valid,lr,epochs,tune):
         torch.manual_seed(seed)
-        model=Adapt(state,mode=='last').to(device)
+        model=Adapt(state,mode=='last',encoder_factory() if encoder_factory else None).to(device)
         head=[p for k,p in model.named_parameters() if not k.startswith('net.')]
         opt=torch.optim.AdamW([dict(params=[p for p in model.net.parameters() if p.requires_grad],lr=lr),
                                dict(params=head,lr=.001)],weight_decay=.01)
