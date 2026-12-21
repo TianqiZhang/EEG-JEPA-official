@@ -1,5 +1,7 @@
 # EEG-JEPA 表征研究 · 本地接手说明
 
+> **[NS03 训练长度与统一门控对照](NS03_READOUT.md#完成记录与结论)**　B2 曲线及读出对照已完成，未启动 300k。
+
 > **[NS03 · 多源事件迁移](NS03.md)**　[准备报告](NS03_READY.md) · [复跑手册](ns03/README.md) · [NS02 补充与收尾](NS02_EXT.md)。[主比较进展](NS03_RESULTS.md)。六条训练、冻结评测和全参微调已完成。未过原扩池门槛。[追加的规模与长度探索](NS03_SCALE.md)单列，R07 封存。
 
 > **[NS02 · 规模与迁移实验](NS02.md)** 已启动。[阶段结果](NS02_RESULTS.md) · [登记](NS02_LOCK.md)。[四卡队列](ns02_queue.json) · [NSP 支线终审](shortcut_night/FINAL_INDEPENDENT_REVIEW.md)。以下为历史记录。
