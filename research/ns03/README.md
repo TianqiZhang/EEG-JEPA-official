@@ -85,3 +85,17 @@ GPU 空闲时使用上述命令。若首卡正在单独执行视觉词 B0 种子
 - `python -m research.ns03.scale --gpus 2 0 1 3` 等待 B2 就绪，预热共享映射，在列出的候选卡中仅使用空闲卡，每卡一条轨迹，最多三条。已完成的卡也可接续后续种子。前 200 步用各臂各自的窗口序号及共同遮挡种子复算批次指纹。训练结束后复用原评测入口和原始结果，新增 B2 的 18 组冻结和 600 次抽号级微调。汇总保存在私有 ns03/tables/scale，保留既有主表。
 
 B2 队列完成后运行 `python -m research.ns03.check_eval --scale` 核对 600 次拟合，再运行 `python -m research.ns03.scale_contrasts` 生成 B2−B0 和两种读出下扩池差的事后对照。两者均在私有目录使用已有结果，不新增评分。仅发布 tables/scale 内跨人汇总。
+
+## B2 曲线与统一门控读出
+
+[比较设计](../NS03_READOUT.md)。在相同的私有工作区执行。下方给出四卡示例，按实际空闲卡修改。两组 GPU 命令顺序运行，使用四张卡前均需单独确认资源空闲。需保留 B1 曲线及原 init、B0、B1、B2 全参和冻结岭回归输出。
+
+```bash
+python -m research.ns03.curve --arm B2 --gpu 0 1 2 3
+python -m research.ns03.paired_report frozen
+python -m research.ns03.paired_report full
+python -m research.ns03.readout --gpus 0 1 2 3 --streams 3
+python -m research.ns03.paired_report heads
+```
+
+对照表中 ridge 为旧冻结岭回归，fixed 为冻结门控，last1 为末块更新，full 为旧全参门控。init 随读出规则变化。expansion 表示同一种读出下 B2−B1，两种读出之间的交互按名称从左减右。duration 表的 interaction 是相应时间段 B2 的 BA 变化减去 B1 的 BA 变化。后缀 pre 为前窗，post_minus_pre 为响应窗结果减去前窗。仅发布跨人汇总，不输出试次和逐人分数。

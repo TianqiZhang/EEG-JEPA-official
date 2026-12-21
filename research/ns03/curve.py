@@ -1,9 +1,8 @@
-"""B1 DEV transfer trajectories using the registered NS03 heads and label draws."""
+"""B1 or B2 DEV transfer trajectories using the registered NS03 heads and label draws."""
 import argparse
 import fcntl
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import time
@@ -14,15 +13,28 @@ from .common import WORK, TABLES, Q, digest
 from .paired import idle
 
 STEPS = Q['milestones'][1:-1]
+ARM = 'B1'
 ROOT = WORK/'curve'
+PREFIX = 'curve_'
+
+
+def configure(arm):
+    global ARM, ROOT, PREFIX
+    assert arm in ('B1','B2')
+    ARM=arm
+    ROOT=WORK/('curve' if arm=='B1' else 'curve_b2')
+    PREFIX='curve_' if arm=='B1' else 'curve_b2_'
+
+
+
 ORDER = ('words','picture','eyes','sleep','auditory','visual')
 
 
 def cell(step,seed,task,mode):
     dest=ROOT/f'{step}.{seed}.{task}.{mode}.npz'
-    folder=ev.RUNS/f'B1.{seed}'
+    folder=ev.RUNS/f'{ARM}.{seed}'
     cfg=json.loads((folder/'complete.json').read_bytes())
-    assert cfg['queue']==Q and cfg['code']==ev.revision() and cfg['seed']==seed and cfg['arm']=='B1'
+    assert cfg['queue']==Q and cfg['code']==ev.revision() and cfg['seed']==seed and cfg['arm']==ARM
     path=folder/f'student-{step}.pt'
     key=digest(path)
     assert cfg['weights'][str(step)]==key
@@ -38,7 +50,7 @@ def cell(step,seed,task,mode):
     else:
         assert mode=='full'
         results={}
-        name=f'B1.{seed}.{step}'
+        name=f'{ARM}.{seed}.{step}'
         for suffix in ([''] if task in ev.e.STATES else ['','_pre']):
             sample=(data[0][:,:1],*data[1:]) if suffix else data
             output=ROOT/'negative' if suffix else ROOT
@@ -66,13 +78,13 @@ def report(mode):
     for task in ORDER:
         bank={}
         for step in Q['milestones']:
-            stem='init' if not step else 'B1'
+            stem='init' if not step else ARM
             for suffix in ([''] if task in ev.e.STATES else ['','_pre']):
                 scores=[]
                 for s in Q['seeds']:
                     f=(ROOT/f'{step}.{s}.{task}.{mode}.npz' if step in STEPS else
                        ev.OUT/f'{stem}.{s}.{task}.{mode}.npz')
-                    meta=json.loads((ev.RUNS/f'{"B1" if step else "B0"}.{s}'/'complete.json').read_bytes())
+                    meta=json.loads((ev.RUNS/f'{ARM if step else "B0"}.{s}'/'complete.json').read_bytes())
                     with np.load(f) as z:
                         assert z['token']==ev.stamp_key(meta['weights'][str(step)],Q['dev'][task])
                         scores.append(z['Z'+suffix])
@@ -89,21 +101,21 @@ def report(mode):
                 group='state' if task in ev.e.STATES else 'event'
                 families.setdefault((group,key),[]).append(v)
     assert all(len(v)==2 for v in families.values())
-    ev.save(TABLES,'curve_'+mode,rows)
-    ev.save(TABLES,'curve_'+mode+'_core',[dict(family=g,contrast=k,**ev.family_stats(v))
+    ev.save(TABLES,PREFIX+mode,rows)
+    ev.save(TABLES,PREFIX+mode+'_core',[dict(family=g,contrast=k,**ev.family_stats(v))
                                          for (g,k),v in families.items()])
 
 
-def run(gpu):
-    if not idle(gpu): raise RuntimeError('assigned card busy')
+def run(gpus):
+    if len(set(gpus))!=len(gpus) or not all(idle(gpu) for gpu in gpus): raise RuntimeError('assigned card busy')
     children=[]
-    for mode,n in [('frozen',6),('full',3)]:
+    for mode,n in [('frozen',6),('full',3*len(gpus))]:
         for i in range(n):
-            env=dict(os.environ,CUDA_VISIBLE_DEVICES=str(gpu) if mode=='full' else '',
+            env=dict(os.environ,CUDA_VISIBLE_DEVICES=str(gpus[i%len(gpus)]) if mode=='full' else '',
                      CUDA_DEVICE_ORDER='PCI_BUS_ID',PYTORCH_KERNEL_CACHE_PATH=str((WORK/'kernels').resolve()))
             with (ROOT/f'{mode}.{i}.log').open('a') as log:
                 p=subprocess.Popen([sys.executable,'-u','-m','research.ns03.curve',
-                                    '--lane',mode,str(i),str(n)],env=env,stdout=log,stderr=subprocess.STDOUT)
+                                    '--arm',ARM,'--lane',mode,str(i),str(n)],env=env,stdout=log,stderr=subprocess.STDOUT)
             children.append((mode,p))
     for mode in ('frozen','full'):
         status=[p.wait() for m,p in children if m==mode]
@@ -117,8 +129,10 @@ if __name__=='__main__':
     assert set(ORDER)==set(ev.TASKS) and not Q['open_r07']
     parser=argparse.ArgumentParser()
     parser.add_argument('--lane',nargs=3)
-    parser.add_argument('--gpu',type=int)
+    parser.add_argument('--gpu',type=int,nargs='+')
+    parser.add_argument('--arm',choices=['B1','B2'],default='B1')
     args=parser.parse_args()
+    configure(args.arm)
     torch.set_num_threads(2)
     ROOT.mkdir(exist_ok=True)
     if args.lane:
