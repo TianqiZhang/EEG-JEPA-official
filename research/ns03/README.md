@@ -74,3 +74,12 @@ GPU 空闲时使用上述命令。若首卡正在单独执行视觉词 B0 种子
 冻结 54 组齐备后可独立运行 `python -m research.ns03.frozen_report`，在私有 ns03/tables 下生成 frozen_tasks.csv、frozen_families.csv。所有均值为受试者等权 BA 百分数，对照差为百分点。预训练决策仍依赖全参结果。
 
 全参完成后执行 `python -m research.ns03.check_eval`，核对 90 个任务与窗口组合下的全部 1,800 份抽号记录，写出 selection.csv。
+
+## 扩池追问
+
+[独立追加登记](../NS03_SCALE.md)。沿用主比较的私有目录与依赖。在数据机上运行 `python -m research.ns03.b2_pack`，将标准输出写入 ns03/extension.log。只顺序提取 B2 中新增的 517,500 窗。送出 from_b1.npy 的副本至训练机 ns03/data/layout.npy。通过 SSH 管道调用 `from research.ns03.b2_pack import stream; stream(offset)`，从已有字节数续传至训练机 extension.incoming，使用无缓冲读取已完成的行。仅在传输命令成功、文件大小 49,680,000,128 字节、源端 extension.json 和 from_b1.npy 均到位后，将文件改名为 extension.npy。无需回传或接收端整包哈希。
+
+训练机在收到文件头后可调用 `from research.ns03.b2_pack import assemble; assemble()`，日志写入 ns03/assemble.log。使用 B1 本地只读数据和位置掩码恢复原有 B2 行序，逐块检查质控，待增量包关闭并核对布局后再发布 B2.npy、B2.json。若先前中断，须检查并隔离未完成的 B2.pending.npy，勿覆盖完成包。
+
+- `python -m research.ns03.curve --gpu 3` 计算 B1 中间点曲线，重用 0 步与 100k 的已登记输出。
+- `python -m research.ns03.scale --gpus 0 1 2` 等待 B2 就绪，预热共享映射，三张卡各一条轨迹。前 200 步用各臂各自的窗口序号及共同遮挡种子复算批次指纹。训练结束后复用原评测入口和原始结果，新增 B2 的 18 组冻结和 600 次抽号级微调。汇总保存在私有 ns03/tables/scale，保留既有主表。
