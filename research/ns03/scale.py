@@ -61,15 +61,19 @@ def train(gpus):
     print('warming shared B2 pages',time.ctime(),flush=True)
     # Touch one byte per page to avoid random faults on rotating storage.
     np.bitwise_or.reduce(a.view('u1').reshape(-1)[::4096])
-    todo=[(g,s) for g,s in zip(gpus,SEEDS,strict=True)
+    todo=[s for s in SEEDS
           if not (RUNS/f'B2.{s}'/'complete.json').exists()]
     running={}
+    assigned={}
     checked=set()
     while todo or running:
-        for g,s in todo.copy():
-            if idle(g):
+        for g in gpus:
+            if not todo: break
+            if g not in assigned.values() and idle(g):
+                s=todo.pop(0)
+                assigned[s]=g
                 running[s]=launch(g,['research.ns03.train','B2',str(s),'--workers','8'],f'B2.{s}')
-                todo.remove((g,s))
+
         for s,p in list(running.items()):
             code=p.poll()
             if code not in (None,0): raise RuntimeError(f'failed seed {s}')
@@ -78,7 +82,7 @@ def train(gpus):
                 checked.add(s)
             if code==0:
                 assert s in checked and (RUNS/f'B2.{s}'/'complete.json').exists()
-                del running[s]
+                del running[s],assigned[s]
         time.sleep(10)
     for s in SEEDS:
         if s not in checked: initial(s)
@@ -95,7 +99,11 @@ def lane(mode,index,count):
 
 
 def evaluate(gpus):
-    while not all(idle(g) for g in gpus): time.sleep(15)
+    while True:
+        available=[g for g in gpus if idle(g)]
+        if available: break
+        time.sleep(15)
+    gpus=available[:3]
     children=[]
     for mode,devices in [('frozen',['']*6),('full',gpus*3)]:
         for i,g in enumerate(devices):
@@ -113,7 +121,7 @@ if __name__=='__main__':
     os.umask(0o077)
     if not __debug__ or Q['open_r07']: raise RuntimeError('DEV only, assertions required')
     parser=argparse.ArgumentParser()
-    parser.add_argument('--gpus',type=int,nargs=3)
+    parser.add_argument('--gpus',type=int,nargs='+')
     parser.add_argument('--lane',nargs=3)
     args=parser.parse_args()
     torch.set_num_threads(2)
@@ -122,7 +130,7 @@ if __name__=='__main__':
         assert m in ('frozen','full') and 0<=int(i)<int(n)
         lane(m,int(i),int(n))
     elif args.gpus:
-        assert len(set(args.gpus))==3 and min(args.gpus)>=0
+        assert len(set(args.gpus))==len(args.gpus) and min(args.gpus)>=0
         LOG.mkdir(exist_ok=True)
         with (LOG/'lock').open('a') as f:
             fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
