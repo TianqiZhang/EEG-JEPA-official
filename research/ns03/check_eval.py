@@ -1,14 +1,18 @@
 """Verify all trial summaries against saved inner selections and paired scores."""
 from collections import Counter
 import os
+import argparse
 import numpy as np
 from .evaluate import B, OUT, Q, TABLES, save, e
 from .run_eval import jobs, check
 
 
-def main():
+def main(scale=False):
     result=[]
-    for job in jobs():
+    cells=jobs()
+    if scale:
+        cells=[('B2',s,t) for c,s,t in cells if c=='B1']
+    for job in cells:
         cell,seed,task=job
         check(job,'full')
         check(job,'frozen')
@@ -33,11 +37,13 @@ def main():
                                    lr_low=counts[0],lr_mid=counts[1],lr_high=counts[2],
                                    median_epochs=np.median(epochs),first=epochs.count(1),
                                    last=epochs.count(28)))
-    assert sum(r['draws'] for r in result)==1800
-    save(TABLES,'selection',result)
-    print('verified',len(result),'blocks, 1800 draws')
+    assert sum(r['draws'] for r in result)==(600 if scale else 1800)
+    save(TABLES/'scale' if scale else TABLES,'selection',result)
+    print('verified',len(result),'blocks',sum(r['draws'] for r in result),'draws')
 
 
 if __name__=='__main__':
     os.umask(0o077)
-    main()
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--scale',action='store_true')
+    main(parser.parse_args().scale)

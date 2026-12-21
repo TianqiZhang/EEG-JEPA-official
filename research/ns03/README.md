@@ -83,3 +83,5 @@ GPU 空闲时使用上述命令。若首卡正在单独执行视觉词 B0 种子
 
 - `python -m research.ns03.curve --gpu 3` 计算 B1 中间点曲线，重用 0 步与 100k 的已登记输出。
 - `python -m research.ns03.scale --gpus 2 0 1 3` 等待 B2 就绪，预热共享映射，在列出的候选卡中仅使用空闲卡，每卡一条轨迹，最多三条。已完成的卡也可接续后续种子。前 200 步用各臂各自的窗口序号及共同遮挡种子复算批次指纹。训练结束后复用原评测入口和原始结果，新增 B2 的 18 组冻结和 600 次抽号级微调。汇总保存在私有 ns03/tables/scale，保留既有主表。
+
+B2 队列完成后运行 `python -m research.ns03.check_eval --scale` 核对 600 次拟合，再运行 `python -m research.ns03.scale_contrasts` 生成 B2−B0 和两种读出下扩池差的事后对照。两者均在私有目录使用已有结果，不新增评分。仅发布 tables/scale 内跨人汇总。
